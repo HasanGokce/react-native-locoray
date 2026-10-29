@@ -1,0 +1,36 @@
+{
+  "expo": {
+    "name": "Locoray by Yono",
+    "slug": "locoray-demo",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "dev.hasangokce.locoray.demo"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "package": "dev.hasangokce.locoray.demo",
+      "allowBackup": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      [
+        "@hasangokce/react-native-locoray",
+        {
+          "locationPermission": "Locoray konum kaydını bu cihazda göstermek için konumunuzu kullanır.",
+          "backgroundLocationPermission": "Başlattığınız takip, uygulama arka plandayken de bu cihazda kaydedilir."
+        }
+      ]
+    ]
+  }
+}

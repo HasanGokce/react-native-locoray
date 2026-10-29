@@ -8,3 +8,7 @@ Pods/
 # Separate upstream reference checkout; never publish as Locoray source.
 /react-native-background-geolocation/
 *.tgz
+
+# Local release signing material and build artifacts.
+/.local-signing/
+/artifacts/

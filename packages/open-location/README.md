@@ -16,17 +16,27 @@ This implementation uses Expo Modules API rather than maintaining a separate
 TurboModule Codegen binding. The public and bridge payload types are in
 `src/contracts.ts`; native engines own the lifecycle even when React disconnects.
 
-## Local installation
+## Installation
+
+```sh
+npm install @hasangokce/react-native-locoray@alpha
+```
+
+For an Android phone demo and iPhone distribution requirements, see the
+[installation guide](https://github.com/HasanGokce/react-native-locoray/blob/main/docs/INSTALL.md).
+
+### Local development
 
 Build this package (`npm ci --legacy-peer-deps && npm run build`) and add it as a local
 file dependency in the host app. Use a development build and rerun native prebuild/build
-after changing plugin options. This repository does not yet contain a built demo app.
+after changing plugin options. A native phone demo is included in the repository at
+`examples/demo`; see the [installation guide](https://github.com/HasanGokce/react-native-locoray/blob/main/docs/INSTALL.md).
 
 ```json
 {
   "expo": {
     "plugins": [
-      ["react-native-locoray", {
+      ["@hasangokce/react-native-locoray", {
         "locationPermission": "Yolculuğunuzu kaydetmek için konumunuz kullanılır.",
         "backgroundLocationPermission": "Yolculuk takibi uygulama arka plandayken devam eder."
       }]
@@ -42,7 +52,7 @@ permissions and the iOS location background mode themselves or use Expo prebuild
 ## API
 
 ```ts
-import { getTracker } from 'react-native-locoray';
+import { getTracker } from '@hasangokce/react-native-locoray';
 
 const tracker = getTracker();
 const subscription = tracker.onLifecycle(event => {

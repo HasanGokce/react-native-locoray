@@ -1,6 +1,6 @@
 # Locoray — React Native & Expo Background Location SDK
 
-**Background location. Visible control.**
+**Locoray by Yono · Background location. Visible control.**
 
 MIT-licensed native background location tracking and lifecycle notifications for
 React Native and Expo on iOS and Android. Kotlin/Swift engines own tracking,
@@ -9,12 +9,19 @@ bounded SQLite storage and notification delivery without a running React listene
 **Status:** experimental `0.1.0-alpha.0` source; npm publication is pending. Full Expo
 host linking, real-device background behavior and release builds are not yet validated.
 
+## Install on your phone
+
+[Download Android demo APK](https://github.com/HasanGokce/react-native-locoray/releases/download/v0.1.0-alpha.0/locoray-demo.apk) · [Installation guide](docs/INSTALL.md)
+
+The standalone demo needs no development server. iPhone installs need Apple signing;
+see the [demo source and instructions](examples/demo/README.md).
+
 ## Package
 
-The npm package name is **react-native-locoray**. Once the alpha is published:
+The npm package is **@hasangokce/react-native-locoray**:
 
 ```sh
-npm install react-native-locoray@alpha
+npm install @hasangokce/react-native-locoray@alpha
 ```
 
 Requires an Expo development build or bare React Native with Expo Modules. Expo Go

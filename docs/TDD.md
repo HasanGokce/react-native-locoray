@@ -67,3 +67,25 @@ GREEN: set the public Locoray identity, real repository metadata and explicit pu
 alpha publish configuration; moved @expo/config-plugins from devDependencies to runtime
 dependencies. `npm test` returned exit 0: all 18 tests passed. This verifies the packed
 artifact contract, not npm ownership, authentication or native device behavior.
+
+## Cycle 2026-10-29: personal scope and installable demo
+
+RED: changed packed-identity acceptance to the selected personal scope before renaming
+production metadata. The suite reported 17 passes / 1 failure (unscoped identity).
+GREEN: renamed to `@hasangokce/react-native-locoray`; all 18 package tests passed.
+
+For the demo control policy, wrote behavior tests against an initial no-action scaffold.
+RED: 3 behavior failures / 1 pass: permissioned start, notification-denied start and stop
+while starting/tracking were unavailable. GREEN: implemented readiness from the native
+status and location permission, keeping commands disabled while busy; 4/4 passed.
+These are control-policy tests, not a claim of rendered UI or native lifecycle coverage.
+
+Release integration checks also exposed two issues before publication:
+- `npm publish --dry-run` exported its dry-run flag into the artifact test's nested
+  npm pack invocation. The real-archive test failed because no file was created.
+  Explicit `--dry-run=false` on that local test pack fixed it; the full npm publish
+  dry-run then passed without uploading anything.
+- Full iOS host build reached JavaScript bundling and failed to resolve nested
+  `expo-asset` because the demo disabled Metro hierarchical lookup. Preserving lookup
+  while keeping the SDK watch folder/nodeModulesPaths fixed the resolution;
+  `expo export --platform ios` then bundled 620 modules successfully.

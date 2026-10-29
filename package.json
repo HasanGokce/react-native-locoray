@@ -3,6 +3,7 @@
   "private": true,
   "scripts": {
     "build": "npm --prefix packages/open-location run build",
-    "test": "npm --prefix packages/open-location test"
+    "test": "npm --prefix packages/open-location test && npm --prefix examples/demo test",
+    "demo:prebuild": "npm --prefix packages/open-location run build && npm --prefix examples/demo run prebuild"
   }
 }

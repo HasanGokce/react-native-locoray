@@ -10,7 +10,9 @@ let manifest;
 let entries;
 before(() => {
   directory = mkdtempSync(path.join(tmpdir(), 'locoray-pack-'));
-  const args = ['pack', '--ignore-scripts', '--json', '--pack-destination', directory, '--cache', path.join(directory, 'cache')];
+  // A parent `npm publish --dry-run` exports npm_config_dry_run=true. Tests still
+  // need a real local archive to verify the artifact (without publishing it).
+  const args = ['pack', '--dry-run=false', '--ignore-scripts', '--json', '--pack-destination', directory, '--cache', path.join(directory, 'cache')];
   const output = process.env.npm_execpath
     ? execFileSync(process.execPath, [process.env.npm_execpath, ...args], { cwd: path.resolve(__dirname, '..'), encoding: 'utf8' })
     : execFileSync('npm', args, { cwd: path.resolve(__dirname, '..'), encoding: 'utf8' });
@@ -21,7 +23,7 @@ before(() => {
 });
 after(() => { if (directory) rmSync(directory, { recursive: true, force: true }); });
 test('packed release uses the public Locoray identity and an explicit alpha tag', () => {
-  assert.equal(manifest.name, 'react-native-locoray');
+  assert.equal(manifest.name, '@hasangokce/react-native-locoray');
   assert.notEqual(manifest.private, true);
   assert.equal(manifest.publishConfig.access, 'public');
   assert.equal(manifest.publishConfig.tag, 'alpha');
