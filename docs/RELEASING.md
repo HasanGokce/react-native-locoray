@@ -2,7 +2,7 @@
 
 Source repository: https://github.com/HasanGokce/react-native-locoray
 Package directory: `packages/open-location`
-First version: `0.1.0-alpha.0`; npm dist-tag: `alpha`; access: public.
+Current SDK version: `0.1.0-alpha.1`; npm dist-tag: `alpha`; access: public.
 
 The workspace root is private; publish from the package directory only.
 A public alpha is downloadable by anyone, but remains experimental. Keep the device
@@ -18,7 +18,7 @@ and full native host verification limits explicit in the README and release note
 5. Run `npm publish --access public --tag alpha` from `packages/open-location`.
    prepublishOnly runs the complete package suite; prepack rebuilds the JavaScript.
 6. Verify `npm view @hasangokce/react-native-locoray@alpha version` and a clean consumer install.
-7. Tag the exact release commit `v0.1.0-alpha.0`, matching the podspec source tag,
+7. Tag the exact release commit `v0.1.0-alpha.1`, matching the podspec source tag,
    and push that tag. Update README publication status only after registry verification.
 
 npm versions cannot be reused. If upload succeeds and a later verification fails,

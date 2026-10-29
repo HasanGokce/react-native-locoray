@@ -1,8 +1,7 @@
 # Locoray — React Native & Expo Background Location SDK
 
 Initial MIT-licensed alpha source. Native Kotlin/Swift background location, bounded
-SQLite storage and native lifecycle notifications. Source: https://github.com/HasanGokce/react-native-locoray. Prepared package: `@hasangokce/react-native-locoray` — version `0.1.0-alpha.0`, public `alpha` channel.
-The first registry upload is pending maintainer npm 2FA authorization. Full physical-device acceptance checks remain outstanding; this is an experimental release.
+SQLite storage and native lifecycle notifications. Source: https://github.com/HasanGokce/react-native-locoray. Package: `@hasangokce/react-native-locoray` — experimental public `alpha` channel. Full physical-device acceptance checks remain outstanding; this is an experimental release.
 
 ## Integration target
 

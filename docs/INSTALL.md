@@ -13,9 +13,6 @@ manufacturer restrictions cannot be bypassed.
 
 ## Add the SDK to your React Native / Expo app
 
-The first npm upload is pending maintainer 2FA authorization; the command below works
-once the package has been published. Until then, use the repository/local package source.
-
 ```sh
 npm install @hasangokce/react-native-locoray@alpha
 ```

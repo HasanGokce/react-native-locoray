@@ -6,7 +6,7 @@ MIT-licensed native background location tracking and lifecycle notifications for
 React Native and Expo on iOS and Android. Kotlin/Swift engines own tracking,
 bounded SQLite storage and notification delivery without a running React listener.
 
-**Status:** experimental `0.1.0-alpha.0` alpha. Android APK and iOS simulator Release
+**Status:** experimental alpha. Android APK and iOS simulator Release
 host builds are available from source; physical-device background/battery acceptance
 checks remain outstanding. iPhone distribution requires your Apple signing account.
 
@@ -19,9 +19,7 @@ see the [demo source and instructions](examples/demo/README.md).
 
 ## Package
 
-The prepared npm package is **@hasangokce/react-native-locoray**. Publication is currently
-waiting for the maintainer’s npm 2FA authorization (the registry rejected the first
-attempt with 403). Once published, install it with:
+The public npm package is **@hasangokce/react-native-locoray**, distributed on the `alpha` channel:
 
 ```sh
 npm install @hasangokce/react-native-locoray@alpha

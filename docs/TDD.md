@@ -112,3 +112,8 @@ contains 27 files (~18 kB compressed), not native build intermediates.
 
 The actual npm upload returned registry E403: publication requires npm 2FA or an
 appropriately authorized granular token. No npm version was published by that attempt.
+
+After maintainer web authorization, npm accepted 0.1.0-alpha.0 for processing. The
+first tarball retained a temporary authorization-status sentence in its README;
+0.1.0-alpha.1 removes that obsolete sentence and updates published install docs.
+No native tracking behavior changes in the documentation follow-up release.
