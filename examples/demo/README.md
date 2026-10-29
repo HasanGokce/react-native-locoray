@@ -27,11 +27,10 @@ The official APK uses a dedicated demo signing key, not an application-store upl
 From the repository root:
 
 ```sh
-npm --prefix packages/open-location ci --legacy-peer-deps
-npm --prefix packages/open-location run build
-npm --prefix examples/demo ci
+bun install --frozen-lockfile
+bun run build
 cd examples/demo
-npx expo prebuild --platform android --no-install
+bunx expo prebuild --platform android --no-install
 cd android
 ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
 ```
@@ -50,7 +49,7 @@ No Apple account, certificate or paid signing service is bundled with this proje
 
 ## Tests
 
-`npm test` here runs demo control-policy tests. The root `npm test` runs SDK and demo
+`bun run test` here runs demo control-policy tests. The root `bun run test` runs SDK and demo
 tests. Native host compilation, simulator checks and physical-device route testing are
 separate verification layers; see the repository's device test checklist.
 

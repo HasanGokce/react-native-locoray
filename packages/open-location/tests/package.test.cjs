@@ -10,16 +10,14 @@ let manifest;
 let entries;
 before(() => {
   directory = mkdtempSync(path.join(tmpdir(), 'locoray-pack-'));
-  // A parent `npm publish --dry-run` exports npm_config_dry_run=true. Tests still
-  // need a real local archive to verify the artifact (without publishing it).
-  const args = ['pack', '--dry-run=false', '--ignore-scripts', '--json', '--pack-destination', directory, '--cache', path.join(directory, 'cache')];
-  const output = process.env.npm_execpath
-    ? execFileSync(process.execPath, [process.env.npm_execpath, ...args], { cwd: path.resolve(__dirname, '..'), encoding: 'utf8' })
-    : execFileSync('npm', args, { cwd: path.resolve(__dirname, '..'), encoding: 'utf8' });
-  const result = JSON.parse(output)[0];
-  archive = path.join(directory, result.filename);
+  const filename = execFileSync('bun', ['pm', 'pack', '--ignore-scripts', '--quiet', '--destination', directory], {
+    cwd: path.resolve(__dirname, '..'), encoding: 'utf8',
+  }).trim();
+  archive = path.resolve(path.resolve(__dirname, '..'), filename);
+  // Bun prints the archive path; inspect the actual tarball instead of npm JSON output.
+  const listing = execFileSync('tar', ['-tzf', archive], { encoding: 'utf8' });
+  entries = new Set(listing.trim().split('\n').map(entry => entry.replace(/^package\//, '')));
   manifest = JSON.parse(execFileSync('tar', ['-xOf', archive, 'package/package.json'], { encoding: 'utf8' }));
-  entries = new Set(result.files.map(item => item.path));
 });
 after(() => { if (directory) rmSync(directory, { recursive: true, force: true }); });
 test('packed release uses the public Locoray identity and an explicit alpha tag', () => {

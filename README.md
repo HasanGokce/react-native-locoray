@@ -22,7 +22,7 @@ see the [demo source and instructions](examples/demo/README.md).
 The public npm package is **@hasangokce/react-native-locoray**, distributed on the `alpha` channel:
 
 ```sh
-npm install @hasangokce/react-native-locoray@alpha
+bun add @hasangokce/react-native-locoray@alpha
 ```
 
 Requires an Expo development build or bare React Native with Expo Modules. Expo Go
@@ -44,9 +44,14 @@ Locoray does not promise to bypass force-stop/force-quit or upload your location
 
 ## Development
 
+Use Bun **1.3.14** (pinned in packageManager and CI) with Node.js 22+ for the native
+Expo/React Native tooling and Node test runner. Install once at the workspace root;
+`bun.lock` is the shared reproducible dependency lockfile.
+
 ```sh
-npm --prefix packages/open-location ci --legacy-peer-deps
-npm test
+bun install --frozen-lockfile
+bun run test
+bun run pack:check
 ```
 
 Package sources live under `packages/open-location/`; `OpenLocation` remains the

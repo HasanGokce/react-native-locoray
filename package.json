@@ -2,8 +2,14 @@
   "name": "locoray-development",
   "private": true,
   "scripts": {
-    "build": "npm --prefix packages/open-location run build",
-    "test": "npm --prefix packages/open-location test && npm --prefix examples/demo test",
-    "demo:prebuild": "npm --prefix packages/open-location run build && npm --prefix examples/demo run prebuild"
-  }
+    "build": "bun run --cwd packages/open-location build",
+    "test": "bun run --cwd packages/open-location test && bun run --cwd examples/demo test",
+    "demo:prebuild": "bun run build && bun run --cwd examples/demo prebuild",
+    "pack:check": "bun run --cwd packages/open-location pack:check"
+  },
+  "packageManager": "bun@1.3.14",
+  "workspaces": [
+    "packages/open-location",
+    "examples/demo"
+  ]
 }

@@ -6,7 +6,7 @@ Use Test Driven Development for new behavior and bug fixes in this package.
 2. Run it before changing production code. Confirm it fails because the expected behavior
    is missing, rather than because tooling, imports or test setup are broken (RED).
 3. Implement the smallest coherent change that makes the test pass (GREEN).
-4. Refactor with the regression tests kept green; run `npm test` before delivery.
+4. Refactor with the regression tests kept green; run `bun run test` before delivery.
 5. Report the failing test/command, observed reason, change and final checks. Never claim
    a test-first history for tests written after the implementation.
 

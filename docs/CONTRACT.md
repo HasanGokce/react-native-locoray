@@ -73,7 +73,7 @@ cross-resource transaction: storage/system failures can prevent delivery. Live J
 are not replayed automatically; `getHistory` recovers the bounded history.
 
 Notifications run in native code with or without a JS listener. They cover runtime
-setup, not `npm install`, prebuild or app installation. Before notification permission
+setup, not `bun install`, prebuild or app installation. Before notification permission
 is granted the OS cannot show setup notices; these events remain in history and are
 not replayed as alerts. Permission denial does not prevent location tracking when
 location permission exists. Channel settings, Focus/DND, sound settings and OS batching

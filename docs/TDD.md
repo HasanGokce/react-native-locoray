@@ -6,11 +6,11 @@ they are not retroactively described as test-first development.
 
 ## Commands
 
-From the workspace root: `npm test` (strict build, public type tests, Node behavior tests).
+From the workspace root: `bun run test` (strict build, public type tests, Node behavior tests).
 For a focused cycle, from `packages/open-location`:
 
 ```sh
-npm run build
+bun run build
 node --test --test-name-pattern="malformed native" tests/tracker.test.cjs
 ```
 
@@ -117,3 +117,20 @@ After maintainer web authorization, npm accepted 0.1.0-alpha.0 for processing. T
 first tarball retained a temporary authorization-status sentence in its README;
 0.1.0-alpha.1 removes that obsolete sentence and updates published install docs.
 No native tracking behavior changes in the documentation follow-up release.
+
+
+## Bun workspace migration
+
+The current workflow is Bun 1.3.14, one root bun.lock and frozen installs in CI.
+Historical cycle transcripts above retain their original npm commands as evidence.
+RED: running the existing package test script through Bun produced 16 passes and
+3 artifact-test failures because the helper assumed npm_execpath referred to npm.
+The artifact helper now uses bun pm pack and inspects the real tarball directly.
+Node remains the behavior-test runtime and Expo/React Native host runtime.
+
+GREEN: Bun workspace tests pass (19 SDK/artifact tests + 4 demo control tests).
+A clean temporary workspace, with no existing node_modules or native outputs, passed
+`bun install --frozen-lockfile`, the same 23 tests and Android Expo export (618 modules).
+`bun run pack:check` inspects the SDK workspace and reports the expected 27-file archive.
+The CI install/build/test/pack and Expo CLI commands now use Bun; npm remains the
+registry publishing/authentication CLI. No native tracking code changed in this cycle.

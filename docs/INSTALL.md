@@ -14,12 +14,12 @@ manufacturer restrictions cannot be bypassed.
 ## Add the SDK to your React Native / Expo app
 
 ```sh
-npm install @hasangokce/react-native-locoray@alpha
+bun add @hasangokce/react-native-locoray@alpha
 ```
 
 Initial integration target: Expo 58, React Native 0.88.1, React 19.3. Use Expo Modules
 in bare React Native projects. Expo Go is unsupported: create a native development or
-release build. A package installed with npm is not an APK and cannot be tapped to run.
+release build. A package installed with Bun is not an APK and cannot be tapped to run.
 
 Add to app.json, replacing the permission explanations with text appropriate for your app:
 

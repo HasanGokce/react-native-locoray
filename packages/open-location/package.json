@@ -18,9 +18,10 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "test": "npm run build && tsc -p tsconfig.types.json && node --test tests/*.test.cjs",
-    "prepack": "npm run build",
-    "prepublishOnly": "npm test"
+    "test": "bun run build && tsc -p tsconfig.types.json && node --test tests/*.test.cjs",
+    "prepack": "bun run build",
+    "prepublishOnly": "bun run test",
+    "pack:check": "bun pm pack --dry-run"
   },
   "peerDependencies": {
     "expo": ">=55 <59",

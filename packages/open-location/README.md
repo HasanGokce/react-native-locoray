@@ -17,7 +17,7 @@ TurboModule Codegen binding. The public and bridge payload types are in
 ## Installation
 
 ```sh
-npm install @hasangokce/react-native-locoray@alpha
+bun add @hasangokce/react-native-locoray@alpha
 ```
 
 For an Android phone demo and iPhone distribution requirements, see the
@@ -25,7 +25,11 @@ For an Android phone demo and iPhone distribution requirements, see the
 
 ### Local development
 
-Build this package (`npm ci --legacy-peer-deps && npm run build`) and add it as a local
+The repository uses Bun 1.3.14 workspaces with a single root `bun.lock`. Run dependency
+installation from the repository root. Node.js 22+ is still required by Expo/React Native
+tooling and the Node behavior-test runner.
+
+Build this package (`bun install --frozen-lockfile && bun run build`) and add it as a local
 file dependency in the host app. Use a development build and rerun native prebuild/build
 after changing plugin options. A native phone demo is included in the repository at
 `examples/demo`; see the [installation guide](https://github.com/HasanGokce/react-native-locoray/blob/main/docs/INSTALL.md).
@@ -123,7 +127,8 @@ Android host apps must review backup exclusions for the app-private location dat
 - Physical-device background behavior, battery use and notification delivery remain
   unverified. Builds and emulator smoke checks are not physical-device route QA.
 
-Development commands: `npm test`, `npm run build`, `npm pack --dry-run`.
+Development commands from the repository root: `bun run test`, `bun run build`,
+`bun run pack:check`.
 See the [contracts](https://github.com/HasanGokce/react-native-locoray/blob/main/docs/CONTRACT.md),
 [device checks](https://github.com/HasanGokce/react-native-locoray/blob/main/docs/DEVICE-TESTS.md)
 and [roadmap](https://github.com/HasanGokce/react-native-locoray/blob/main/docs/ROADMAP.md).

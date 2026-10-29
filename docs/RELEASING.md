@@ -8,8 +8,8 @@ The workspace root is private; publish from the package directory only.
 A public alpha is downloadable by anyone, but remains experimental. Keep the device
 and full native host verification limits explicit in the README and release notes.
 
-1. Run `npm ci --legacy-peer-deps` and `npm test` inside the package directory.
-2. Review `npm pack --dry-run`. Tests inspect the real tarball, consumer entry points,
+1. Run `bun install --frozen-lockfile` and `bun run test` from the repository root.
+2. Run `bun run pack:check` from the repository root. Tests inspect the real tarball, consumer entry points,
    native source inclusion and the plugin's runtime dependency.
 3. Authenticate in your own terminal using `npm login`; complete browser/2FA verification.
    Never commit an npm token or paste one into chat.
