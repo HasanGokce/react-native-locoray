@@ -1,0 +1,64 @@
+{
+  "name": "react-native-locoray",
+  "version": "0.1.0-alpha.0",
+  "description": "Locoray \u2014 open-source background location tracking and native lifecycle notifications for React Native and Expo on iOS and Android",
+  "license": "MIT",
+  "main": "build/src/index.js",
+  "types": "build/src/index.d.ts",
+  "files": [
+    "build",
+    "android",
+    "ios",
+    "expo-module.config.json",
+    "app.plugin.js",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && tsc -p tsconfig.types.json && node --test tests/*.test.cjs",
+    "prepack": "npm run build",
+    "prepublishOnly": "npm test"
+  },
+  "peerDependencies": {
+    "expo": ">=55 <59",
+    "expo-modules-core": ">=55 <59",
+    "react": ">=19 <20",
+    "react-native": ">=0.83 <0.89"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "7.0.2"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/HasanGokce/react-native-locoray.git",
+    "directory": "packages/open-location"
+  },
+  "homepage": "https://github.com/HasanGokce/react-native-locoray#readme",
+  "bugs": {
+    "url": "https://github.com/HasanGokce/react-native-locoray/issues"
+  },
+  "keywords": [
+    "react-native",
+    "expo",
+    "background-location",
+    "background-geolocation",
+    "gps",
+    "location-tracking",
+    "ios",
+    "android",
+    "locoray"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "tag": "alpha",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "dependencies": {
+    "@expo/config-plugins": "58.0.11"
+  }
+}

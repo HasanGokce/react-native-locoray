@@ -1,0 +1,10 @@
+node_modules/
+build/
+.DS_Store
+.gradle/
+Pods/
+*.xcuserstate
+
+# Separate upstream reference checkout; never publish as Locoray source.
+/react-native-background-geolocation/
+*.tgz

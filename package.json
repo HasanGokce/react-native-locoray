@@ -1,0 +1,8 @@
+{
+  "name": "locoray-development",
+  "private": true,
+  "scripts": {
+    "build": "npm --prefix packages/open-location run build",
+    "test": "npm --prefix packages/open-location test"
+  }
+}

@@ -1,0 +1,10 @@
+apply plugin: 'com.android.library'
+apply plugin: 'expo-module-gradle-plugin'
+
+group = 'dev.openlocation'
+version = '0.1.0'
+
+android {
+  namespace 'dev.openlocation'
+  defaultConfig { minSdkVersion 26 }
+}

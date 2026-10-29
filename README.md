@@ -1,0 +1,48 @@
+# Locoray — React Native & Expo Background Location SDK
+
+**Background location. Visible control.**
+
+MIT-licensed native background location tracking and lifecycle notifications for
+React Native and Expo on iOS and Android. Kotlin/Swift engines own tracking,
+bounded SQLite storage and notification delivery without a running React listener.
+
+**Status:** experimental `0.1.0-alpha.0` source; npm publication is pending. Full Expo
+host linking, real-device background behavior and release builds are not yet validated.
+
+## Package
+
+The npm package name is **react-native-locoray**. Once the alpha is published:
+
+```sh
+npm install react-native-locoray@alpha
+```
+
+Requires an Expo development build or bare React Native with Expo Modules. Expo Go
+does not include this module. Development target: Expo 58 / React Native 0.88.
+
+- Native lifecycle alerts: configured, permission requests/results, starting, started,
+  stopped, blocked and errors.
+- Android foreground-service notification with a native Stop action.
+- iOS Core Location engine with local notifications and foreground presentation.
+- Bounded app-private SQLite location queue and lifecycle history.
+- Typed TypeScript API, runtime state validation and an idempotent Expo config plugin.
+
+Read the [package setup and API](packages/open-location/README.md),
+[behavior contracts](docs/CONTRACT.md), [device acceptance checks](docs/DEVICE-TESTS.md),
+[roadmap](docs/ROADMAP.md) and [test-first workflow](docs/TDD.md).
+
+OS permissions, notification settings and process termination affect delivery.
+Locoray does not promise to bypass force-stop/force-quit or upload your location.
+
+## Development
+
+```sh
+npm --prefix packages/open-location ci --legacy-peer-deps
+npm test
+```
+
+Package sources live under `packages/open-location/`; `OpenLocation` remains the
+internal native module identifier. The separate upstream reference checkout is ignored
+by Git and npm; Locoray does not depend on the Transistorsoft engine.
+
+See [release instructions](docs/RELEASING.md) for npm publishing.
