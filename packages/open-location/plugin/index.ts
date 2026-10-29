@@ -1,4 +1,4 @@
-import { AndroidConfig, withInfoPlist, type ConfigPlugin } from '@expo/config-plugins';
+import { AndroidConfig, withGradleProperties, withInfoPlist, type ConfigPlugin } from '@expo/config-plugins';
 export interface PluginOptions {
   locationPermission: string;
   backgroundLocationPermission: string;
@@ -12,6 +12,20 @@ const withOpenLocation: ConfigPlugin<PluginOptions> = (config, options) => {
     'android.permission.ACCESS_BACKGROUND_LOCATION', 'android.permission.POST_NOTIFICATIONS',
     'android.permission.FOREGROUND_SERVICE', 'android.permission.FOREGROUND_SERVICE_LOCATION',
   ]);
+  config = withGradleProperties(config, config => {
+    const key = 'android.minSdkVersion';
+    let minimum = 26;
+    for (const item of config.modResults) {
+      if (item.type === 'property' && item.key === key) {
+        const current = Number(item.value);
+        if (!Number.isInteger(current) || current < 1) throw new Error('Locoray: android.minSdkVersion must be a positive integer');
+        minimum = Math.max(minimum, current);
+      }
+    }
+    config.modResults = config.modResults.filter(item => !(item.type === 'property' && item.key === key));
+    config.modResults.push({ type: 'property', key, value: String(minimum) });
+    return config;
+  });
   return withInfoPlist(config, config => {
     config.modResults.NSLocationWhenInUseUsageDescription = options.locationPermission;
     config.modResults.NSLocationAlwaysAndWhenInUseUsageDescription = options.backgroundLocationPermission;

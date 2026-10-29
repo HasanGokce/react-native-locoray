@@ -89,3 +89,16 @@ Release integration checks also exposed two issues before publication:
   `expo-asset` because the demo disabled Metro hierarchical lookup. Preserving lookup
   while keeping the SDK watch folder/nodeModulesPaths fixed the resolution;
   `expo export --platform ios` then bundled 620 modules successfully.
+
+The full Android host build then caught a minSdk mismatch (host 24 versus SDK 26).
+RED: a new config-plugin regression test failed with 18 passes / 1 failure because
+no minimum SDK mod existed. GREEN: the plugin now sets a floor of 26, preserves higher
+values and remains idempotent; all 19 package tests pass. Actual Android Release build
+then exposed a Module.runtime naming collision; renaming the private helper fixed
+native compilation, and the complete standalone APK build passed.
+
+A Swift-native configuration regression reproduced rejection of integer-valued Double
+values from JavaScript dictionaries (INVALID_CONFIGURATION). After extracting existing
+validation, the native test failed for the valid JS payload. Numeric validation now
+accepts finite integral values, rejects boolean/fractional/out-of-range values, and the
+native Swift tests pass. The SDK's notification behavior was not changed in this cycle.

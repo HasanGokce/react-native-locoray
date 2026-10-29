@@ -1,9 +1,7 @@
 # Locoray — React Native & Expo Background Location SDK
 
 Initial MIT-licensed alpha source. Native Kotlin/Swift background location, bounded
-SQLite storage and native lifecycle notifications. Source: https://github.com/HasanGokce/react-native-locoray. The first npm release is
-being prepared as `0.1.0-alpha.0` under the public `alpha` tag. Full native host builds
-and device acceptance checks remain outstanding; this is an experimental release.
+SQLite storage and native lifecycle notifications. Source: https://github.com/HasanGokce/react-native-locoray. Package: `@hasangokce/react-native-locoray` — version `0.1.0-alpha.0`, public `alpha` channel. Full physical-device acceptance checks remain outstanding; this is an experimental release.
 
 ## Integration target
 
@@ -119,8 +117,11 @@ Android host apps must review backup exclusions for the app-private location dat
 - TypeScript strict build and Node contract/queue/plugin tests run locally.
 - Android engine/service compile against the Android 36 SDK.
 - Swift engine/store/presenter typecheck against the iOS simulator SDK.
-- Full Expo native bridge linking, device background behavior, battery use, notification
-  presentation and release builds remain unverified. Source compilation is not device QA.
+- Android standalone release APK and iOS simulator Release host builds have been compiled.
+- The Android demo installs/launches on an emulator; the iOS demo installs/launches on a simulator.
+- Native Swift configuration regression tests cover JavaScript number transport.
+- Physical-device background behavior, battery use and notification delivery remain
+  unverified. Builds and emulator smoke checks are not physical-device route QA.
 
 Development commands: `npm test`, `npm run build`, `npm pack --dry-run`.
 See the [contracts](https://github.com/HasanGokce/react-native-locoray/blob/main/docs/CONTRACT.md),

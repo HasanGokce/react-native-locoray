@@ -35,3 +35,23 @@ test('repeated Expo Android mods preserve permissions without duplicates', async
   assert.ok(names.includes('android.permission.FOREGROUND_SERVICE_LOCATION'));
   assert.equal(names.length, new Set(names).size);
 });
+
+test('Android prebuild meets SDK minimum without downgrading a higher host setting', async () => {
+  for (const initial of [undefined, '24', '26', '29']) {
+    const config = plugin({ name: 'test', slug: 'test' }, options);
+    assert.equal(typeof config.mods.android.gradleProperties, 'function', 'must configure Android minimum SDK for consumers');
+    let modResults = [{ type: 'property', key: 'unrelated', value: 'keep' }];
+    if (initial) modResults.push({ type: 'property', key: 'android.minSdkVersion', value: initial });
+    for (let run = 0; run < 2; run++) {
+      const result = await config.mods.android.gradleProperties({
+        ...config, modResults,
+        modRequest: { projectRoot: process.cwd(), platform: 'android', modName: 'gradleProperties' },
+      });
+      modResults = result.modResults;
+    }
+    const minimums = modResults.filter(item => item.key === 'android.minSdkVersion');
+    assert.equal(minimums.length, 1);
+    assert.equal(minimums[0].value, String(Math.max(26, Number(initial ?? 0))));
+    assert.ok(modResults.some(item => item.key === 'unrelated' && item.value === 'keep'));
+  }
+});

@@ -28,10 +28,15 @@ jobs:
         run: |
           swiftc -typecheck -target arm64-apple-ios16.0-simulator \
             -sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)" \
+            packages/open-location/ios/NativeConfiguration.swift \
             packages/open-location/ios/LocationStore.swift \
             packages/open-location/ios/NotificationPresenter.swift \
             packages/open-location/ios/TrackerEngine.swift
       - run: swiftc -frontend -parse packages/open-location/ios/OpenLocationModule.swift
+      - name: Run native Swift configuration regression tests
+        run: |
+          swiftc packages/open-location/ios/NativeConfiguration.swift packages/open-location/tests-native/ConfigurationTest.swift -o /tmp/locoray-native-tests
+          /tmp/locoray-native-tests
   demo-policy:
     runs-on: ubuntu-latest
     steps:

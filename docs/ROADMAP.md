@@ -7,16 +7,16 @@
 - Expo autolinking configuration and idempotent permission/background-mode plugin.
 - Permission snapshots, lifecycle history, MIT license and platform limitations.
 
-## Before a public alpha — remaining
-- Build actual Expo 58 development hosts on both platforms; validate native module ABI.
+## Further validation and distribution
+- Android Release host and iOS simulator Release host now compile; extend to a tested device matrix.
 - Run real-device notification and background/locked-screen checks in DEVICE-TESTS.md.
-- Add sample Expo development app with explicit permission steps and state/history UI.
+- Sample Expo demo with permission steps and state/history UI is available in examples/demo.
 - Pin a tested Expo/RN matrix and run host builds on every pull request.
 - Test permission revocation, native storage failure, process recovery and start/stop race
   on-device; add native unit/integration suites around these paths.
 - Harden iOS notification delegate integration with Expo Notifications and other SDKs.
 - Android permission upgrade/settings UX, monochrome icon configuration and backup policy.
-- Complete npm authentication and publish the experimental alpha after package checks.
+- Verify registry and download assets for each alpha release.
 - Set up npm trusted publishing for this GitHub repository after the initial release.
 
 ## Later

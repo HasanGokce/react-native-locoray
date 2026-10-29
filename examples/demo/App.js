@@ -49,7 +49,10 @@ export default function App() {
         // Opening the demo never starts a tracking session without a button press.
         if (state.status === 'unconfigured') await tracker.configure({ maxLocations: 1000, distanceFilter: 25 });
         await refresh();
-      } catch (failure) { if (alive.current) setError(String(failure.message ?? failure)); }
+      } catch (failure) {
+        console.warn('[Locoray demo setup]', String(failure.message ?? failure));
+        if (alive.current) setError(String(failure.message ?? failure));
+      }
       finally { if (alive.current) setBusy(false); }
     })();
     return () => { alive.current = false; lifecycle?.remove(); location?.remove(); resume.remove(); };
@@ -59,7 +62,7 @@ export default function App() {
   return <View style={styles.screen}>
     <StatusBar barStyle="light-content" />
     <ScrollView contentContainerStyle={styles.content}>
-      <View style={styles.heading}><Text style={styles.wordmark}>LOCORAY</Text><Text style={styles.byline}>BY YONO · EXPERIMENTAL ALPHA</Text></View>
+      <View style={styles.heading}><Text style={styles.wordmark}>LOCORAY</Text><Text style={styles.byline}>BY YONOLABS · EXPERIMENTAL ALPHA</Text></View>
       <Text style={styles.title}>Konumun sende.{ '\n' }Kontrol de sende.</Text>
       <Text style={styles.intro}>Bu demo konumları yalnızca bu cihazda kaydeder. Sunucuya göndermez. Takibi istediğin zaman durdurabilir ve kayıtları silebilirsin.</Text>
       <View style={styles.card}>

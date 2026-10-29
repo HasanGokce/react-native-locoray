@@ -1,4 +1,4 @@
-# Locoray by Yono — phone demo
+# Locoray by YonoLabs — phone demo
 
 This is an actual native app using the local `@hasangokce/react-native-locoray` SDK.
 Expo Go cannot load it. No location is uploaded by the demo. Starting tracking is
@@ -8,7 +8,7 @@ an explicit action; opening the app only prepares configuration and reads state.
 
 Official alpha APKs and SHA-256 checksums are attached to the repository's GitHub
 release. Download the APK **on your Android phone**, allow installation from the
-browser when prompted, and open Locoray by Yono. Requires Android 8 (API 26) or newer,
+browser when prompted, and open Locoray by YonoLabs. Requires Android 8 (API 26) or newer,
 ARM64 or ARMv7. The APK contains JavaScript; no Metro server/computer is needed.
 
 1. Request notification permission; early events before grant remain in history.

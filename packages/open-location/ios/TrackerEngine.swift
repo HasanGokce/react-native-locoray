@@ -51,12 +51,7 @@ final class TrackerEngine: NSObject, CLLocationManagerDelegate {
   func configure(_ value: [String: Any]) throws -> [String: Any] {
     _ = try store()
     guard !active else { throw failure("STOP_BEFORE_CONFIGURE") }
-    guard value["contractVersion"] as? Int == 1,
-      let distance = value["distanceFilter"] as? Double, (0...10000).contains(distance),
-      let capacity = value["maxLocations"] as? Int, (1...100000).contains(capacity),
-      let interval = value["intervalMs"] as? Int, (1000...86400000).contains(interval),
-      let accuracy = value["accuracy"] as? String, ["balanced", "high"].contains(accuracy),
-      value["notifications"] is [String: Any] else { throw failure("INVALID_CONFIGURATION") }
+    try NativeConfiguration.validate(value)
     defaults.set(try JSONSerialization.data(withJSONObject: value), forKey: "open-location.config")
     NotificationPresenter.shared.install()
     event("configured", status: "stopped")
