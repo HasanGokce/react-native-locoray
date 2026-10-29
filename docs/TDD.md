@@ -102,3 +102,13 @@ values from JavaScript dictionaries (INVALID_CONFIGURATION). After extracting ex
 validation, the native test failed for the valid JS payload. Numeric validation now
 accepts finite integral values, rejects boolean/fractional/out-of-range values, and the
 native Swift tests pass. The SDK's notification behavior was not changed in this cycle.
+
+After native builds generated local intermediates, the release artifact test was
+extended to reject android/build, .gradle and .cxx content. RED: 18 passes / 1 failure
+because the broad android directory allowlist included generated class/jar outputs.
+GREEN: package files now allow only Android source/build.gradle and iOS Swift/podspec
+sources alongside the compiled TypeScript API; all tests pass and the clean archive
+contains 27 files (~18 kB compressed), not native build intermediates.
+
+The actual npm upload returned registry E403: publication requires npm 2FA or an
+appropriately authorized granular token. No npm version was published by that attempt.

@@ -7,8 +7,10 @@
   "types": "build/src/index.d.ts",
   "files": [
     "build",
-    "android",
-    "ios",
+    "android/build.gradle",
+    "android/src",
+    "ios/*.swift",
+    "ios/*.podspec",
     "expo-module.config.json",
     "app.plugin.js",
     "README.md",

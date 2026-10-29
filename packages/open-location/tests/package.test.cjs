@@ -41,4 +41,5 @@ test('packed SDK includes consumer entry points and native engines, excluding de
     assert.ok(entries.has(entry), `missing consumer file: ${entry}`);
   }
   assert.ok(![...entries].some(entry => /^(tests|tests-types|node_modules|react-native-background-geolocation)\//.test(entry)));
+  assert.ok(![...entries].some(entry => /^(android|ios)\/(build|\.gradle|\.cxx)\//.test(entry)), 'native build intermediates must never ship');
 });

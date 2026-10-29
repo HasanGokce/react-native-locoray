@@ -19,7 +19,9 @@ see the [demo source and instructions](examples/demo/README.md).
 
 ## Package
 
-The npm package is **@hasangokce/react-native-locoray**:
+The prepared npm package is **@hasangokce/react-native-locoray**. Publication is currently
+waiting for the maintainer’s npm 2FA authorization (the registry rejected the first
+attempt with 403). Once published, install it with:
 
 ```sh
 npm install @hasangokce/react-native-locoray@alpha
