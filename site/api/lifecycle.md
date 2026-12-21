@@ -43,7 +43,8 @@ Turns tracking on. The first start must happen while the app is visible, because
 
 - Without a location permission it rejects with code `permission-denied` and nothing starts. Ask with [`requestPermission`](./device#requestpermission) first.
 - It asks for the motion permission itself, once the location permission is there. Tracking also works when the user refuses it.
-- A `stop()` called while that question is open wins: `start()` then resolves with `enabled: false`.
+- While [`debug`](../reference/config#debug) is active it then asks for the notification permission, also when tracking is already on. Refusing it changes nothing else.
+- A `stop()` called while a question is open wins: `start()` then resolves with `enabled: false`.
 - With location services switched off, tracking is on but waits. It continues when they are switched on again.
 
 ## stop

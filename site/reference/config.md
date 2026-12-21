@@ -21,6 +21,7 @@ Passed to [`ready()`](../api/lifecycle#ready) and [`setConfig()`](../api/lifecyc
 | [`notification`](#notification) | `{ title: string; text: string }` | none |
 | [`backgroundPermissionRationale`](#backgroundpermissionrationale) | `{ title: string; message: string; positiveAction: string; negativeAction: string }` | none |
 | [`logLevel`](#loglevel) | `'off' \| 'error' \| 'info' \| 'verbose'` | `'off'` |
+| [`debug`](#debug) | `boolean \| 'always'` | `false` |
 
 ## desiredAccuracy
 
@@ -122,3 +123,55 @@ Android dialog shown before the background location request.
 - Default: `'off'`
 
 How much Locoray writes to the device log.
+
+## debug
+
+- Type: `boolean | 'always'`
+- Default: `false`
+
+Shows local notifications about what Locoray does, so you can walk or drive with a test phone and see it work, also with the screen off, the app closed or your own handler broken. They make no sound.
+
+| Value | Development build | Release build |
+| --- | --- | --- |
+| `false` | Off | Off |
+| `true` | On | Off |
+| `'always'` | On | On, for TestFlight or internal testing. Do not ship it to your users |
+
+It needs `expo-notifications`, which Locoray does not install for you. Install it and rebuild the native app:
+
+```sh
+bunx expo install expo-notifications
+```
+
+Without the package, Locoray logs one error and works as usual. See [what the package adds to your app](../guide/installation#debug-notifications).
+
+Every title starts with "Locoray debug:". You see:
+
+- tracking switched on or off, and blocked or resumed when location becomes unavailable or available;
+- moving and stationary;
+- heartbeats;
+- geofences, `ENTER` or `EXIT` with the identifier;
+- changes of location services or the location permission;
+- errors, whatever `logLevel` says. The same error is shown at most once every ten minutes. Errors in the layer below, such as a damaged database, only go to the device log;
+- recorded positions, in one notification that is replaced each time, with the accuracy, the time and a count. The count begins again when the system starts your app anew.
+
+Notifications never contain coordinates. A geofence identifier is shown as you wrote it, also on the lock screen.
+
+[`start()`](../api/lifecycle#start) asks for the notification permission while `debug` is active. When it is refused, tracking works and nothing is shown.
+
+**While your app is visible**, `expo-notifications` asks the handler of your app what to show. Its own default shows everything, and Locoray never sets a handler. If your app calls `setNotificationHandler`, let these through:
+
+```ts
+Notifications.setNotificationHandler({
+  handleNotification: async ({ request }) => {
+    const isLocoray = request.identifier.startsWith('locoray-debug-');
+    return { shouldShowBanner: isLocoray, shouldShowList: isLocoray, shouldPlaySound: false, shouldSetBadge: false };
+  },
+});
+```
+
+Your own notification listeners also receive these notifications; the identifier tells them apart.
+
+:::info Unverified
+None of this has been seen on a physical device: not how iOS and Android show these notifications, and not that they appear when the app is closed.
+:::
