@@ -4,7 +4,7 @@
 Locoray v1 is not released yet and nothing on this page has been verified on physical devices. Names and defaults can change before `1.0.0-beta.0`.
 :::
 
-Circular geofences. Crossing one fires [`onGeofence`](../events/on-geofence), also when the app is closed. Limits come from the OS: 20 on iOS (Locoray uses one itself), 100 on Android.
+Circular geofences. Crossing one fires [`onGeofence`](../events/on-geofence), also when the app is closed. The OS allows 20 regions on iOS and 100 on Android for the whole app. Locoray itself uses one region on both platforms (on Android while the device is stationary), so your app can add 19 on iOS and 99 on Android. Adding more throws an `invalid-argument` error and adds none of the new geofences.
 
 ## addGeofence
 
