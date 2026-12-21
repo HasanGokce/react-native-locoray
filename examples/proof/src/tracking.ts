@@ -35,11 +35,12 @@ export async function start(): Promise<StartResult> {
   if (background.scope !== LocationScope.ALWAYS) return refuse('background-not-always');
   if (!Location.hasLocationServicesEnabled()) return refuse('services-off');
 
-  await optional('notification permission', async () => {
-    const { granted } = await Location.requestNotificationPermissions();
-    if (!granted) throw new Error('denied (tracking continues without a visible notification)');
-  });
   if (Platform.OS === 'android') {
+    // Android only: the permission lets the foreground-service notification show.
+    await optional('notification permission', async () => {
+      const { granted } = await Location.requestNotificationPermissions();
+      if (!granted) throw new Error('denied (tracking continues without a visible notification)');
+    });
     await optional('background session', () =>
       Location.ensureBackgroundSessionStarted({
         notificationTitle: 'Locoray proof',
