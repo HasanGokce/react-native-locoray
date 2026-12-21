@@ -1,0 +1,440 @@
+const { test, mock } = require('node:test');
+const assert = require('node:assert/strict');
+const Module = require('node:module');
+const path = require('node:path');
+
+const build = path.dirname(require.resolve('expo-location'));
+const backgroundBuild = path.dirname(require.resolve('expo-background-task'));
+const enums = {
+  ...require(path.join(build, 'next/types/Position.types.js')),
+  ...require(path.join(build, 'next/types/Permissions.types.js')),
+  ...require(path.join(build, 'next/types/Geofencing.types.js')),
+};
+const legacyEnums = require(path.join(build, 'Location.types.js'));
+const backgroundEnums = require(path.join(backgroundBuild, 'BackgroundTask.types.js'));
+const position = { coordinates: { latitude: 1, longitude: 2 }, timestamp: 1000.4, horizontalAccuracy: 5 };
+const settle = () => new Promise((resolve) => { setImmediate(() => setImmediate(resolve)); });
+
+/** Loads a fresh engine on stub packages. `calls` lists what reached Expo, in order. */
+function load(platform = 'android') {
+  const calls = [];
+  const world = {
+    calls, tasks: new Map(), registered: new Set(), watchers: [], alerts: [], appState: undefined,
+    foreground: { granted: true, status: 'granted', accuracy: 'full', scope: 'always' },
+    background: { granted: true, status: 'granted', accuracy: 'full', scope: 'always' },
+    motion: { granted: true }, backgroundStatus: 2, fail: {}, position,
+  };
+  const call = (name, ...args) => {
+    calls.push([name, ...args]);
+    if (world.fail[name]) throw world.fail[name];
+  };
+  class Handle {
+    constructor(kind, name) { this.kind = kind; this.name = name; }
+    async start(regions) {
+      call(`${this.kind}.start`, regions ? this.name : this.profile, ...(regions ? [regions] : []));
+      world.registered.add(this.name);
+    }
+    async stop() { call(`${this.kind}.stop`, ...(this.kind === 'regions' ? [this.name] : [])); world.registered.delete(this.name); }
+    async hasStarted() { return world.registered.has(this.name); }
+  }
+  const modules = {
+    'expo-location/next': {
+      ...enums,
+      LocationUpdatesHandle: class extends Handle {
+        constructor(name) { super('positions', name); }
+        withProfile(profile) { this.profile = profile; return this; }
+      },
+      GeofencingHandle: class extends Handle { constructor(name) { super('regions', name); } },
+      Location: {
+        hasLocationServicesEnabled: () => true,
+        getForegroundPermissions: async () => world.foreground,
+        getBackgroundPermissions: async () => world.background,
+        requestForegroundPermissions: async () => { call('requestForeground'); },
+        requestBackgroundPermissions: async () => { call('requestBackground'); },
+        requestNotificationPermissions: async () => { call('requestNotifications'); },
+        ensureBackgroundSessionStarted: async (options) => { call('session.start', options); },
+        stopBackgroundSession: async () => { call('session.stop'); },
+        getPosition: async (options) => { call('getPosition', options); return world.position; },
+        watchPosition: (options) => {
+          call('watch', options.profile);
+          world.watchers.push(options);
+          return { dispose: () => { call('watch.dispose'); } };
+        },
+      },
+    },
+    'expo-location': {
+      ...legacyEnums,
+      getMotionActivityPermissionsAsync: async () => world.motion,
+      requestMotionActivityPermissionsAsync: async () => { call('requestMotion'); },
+      startMotionActivityUpdatesAsync: async (name) => { call('activity.start'); world.registered.add(name); },
+      stopMotionActivityUpdatesAsync: async (name) => { call('activity.stop'); world.registered.delete(name); },
+      hasStartedMotionActivityUpdatesAsync: async (name) => world.registered.has(name),
+    },
+    'expo-task-manager': { defineTask: (name, run) => { world.tasks.set(name, run); } },
+    'expo-background-task': {
+      ...backgroundEnums,
+      getStatusAsync: async () => world.backgroundStatus,
+      registerTaskAsync: async (name, options) => { call('background.register', options); world.wakeTask = name; },
+      unregisterTaskAsync: async () => { call('background.unregister'); },
+    },
+    'expo-sqlite': { openDatabaseAsync: async () => { throw new Error('not used here'); } },
+    'react-native': {
+      Platform: { OS: platform },
+      AppState: { currentState: 'active', addEventListener: (_type, listener) => { world.appState = listener; return { remove() {} }; } },
+      Alert: { alert: (...args) => { world.alerts.push(args); } },
+      Linking: { sendIntent: async (action) => { call('intent', action); } },
+    },
+  };
+  world.modules = modules;
+  const directory = path.join(__dirname, '../build/src/expo');
+  for (const key of Object.keys(require.cache)) if (key.startsWith(directory)) delete require.cache[key];
+  const original = Module._load;
+  Module._load = function (name, ...rest) { return modules[name] ?? original.call(this, name, ...rest); };
+  try {
+    world.engine = require('../build/src/expo/engine.js').createExpoEngine();
+  } finally {
+    Module._load = original;
+  }
+  world.events = [];
+  world.handler = async (event) => { world.events.push(event); };
+  world.engine.setEventHandler((event) => world.handler(event));
+  /** Runs the task registered under a name, as Expo does. */
+  world.run = (name, data, error = null) => world.tasks.get(name)({ data, error, executionInfo: { eventId: '1', taskName: name } });
+  world.taskNames = async () => {
+    await world.engine.setRegions('app', [{ identifier: 'x', latitude: 0, longitude: 0, radius: 1 }]);
+    await world.engine.setRegions('internal', [{ identifier: 'x', latitude: 0, longitude: 0, radius: 1 }]);
+    const [app, internal] = calls.filter(([name]) => name === 'regions.start').map(([, task]) => task);
+    return { app, internal };
+  };
+  return world;
+}
+const moving = { pace: 'moving', accuracy: 'high', keepAwake: false };
+const still = { pace: 'stationary', accuracy: 'high', keepAwake: false };
+
+async function positionTask(world) {
+  await world.engine.startPositions(moving);
+  return [...world.registered][0];
+}
+
+test('tasks are defined synchronously by setEventHandler', () => {
+  assert.equal(load().tasks.size, 5);
+});
+
+test('a position task stays open until the handler has finished', async () => {
+  const world = load();
+  const name = await positionTask(world);
+  let finish;
+  world.handler = (event) => { world.events.push(event); return new Promise((resolve) => { finish = resolve; }); };
+  let done = false;
+  const task = world.run(name, position).then(() => { done = true; });
+  await settle();
+  assert.equal(done, false);
+  assert.deepEqual(world.events, [{ type: 'position', position: { timestamp: 1000,
+    coords: { latitude: 1, longitude: 2, accuracy: 5, altitude: null, speed: null, heading: null } } }]);
+  finish();
+  await task;
+  assert.equal(done, true);
+});
+
+test('task errors, malformed data and a failing handler never escape a task', async () => {
+  const world = load();
+  const name = await positionTask(world);
+  await world.run(name, null, { code: 1, message: 'gps gone' });
+  await world.run(name, { nonsense: true });
+  assert.deepEqual(world.events.map((e) => [e.type, e.source]), [['error', 'position'], ['error', 'position']]);
+  assert.equal(world.events[0].message, 'gps gone');
+  world.handler = async () => { throw new Error('core bug'); };
+  await world.run(name, position);
+});
+
+test('geofence events carry the group of their own handle', async () => {
+  const world = load();
+  const { app, internal } = await world.taskNames();
+  assert.notEqual(app, internal);
+  for (const name of [app, internal]) assert.match(name, /^[A-Za-z0-9]+$/);
+  await world.run(app, { identifier: 'home', state: 'inside', timestamp: 5 });
+  await world.run(internal, { identifier: 'here', state: 'outside', timestamp: 6 });
+  await world.run(internal, null, { code: 1, message: 'too many' });
+  assert.deepEqual(world.events, [
+    { type: 'geofence', group: 'app', identifier: 'home', inside: true, timestamp: 5 },
+    { type: 'geofence', group: 'internal', identifier: 'here', inside: false, timestamp: 6 },
+    { type: 'error', source: 'geofence', message: 'too many' },
+  ]);
+  world.calls.length = 0;
+  await world.engine.setRegions('internal', []);
+  assert.deepEqual(world.calls, [['regions.stop', internal]]);
+});
+
+test('a new pace stops the delivery and starts it with the new profile', async () => {
+  const world = load();
+  await world.engine.startPositions(moving);
+  assert.equal(await world.engine.isDeliveringPositions(), true);
+  world.calls.length = 0;
+  await world.engine.startPositions(still);
+  assert.deepEqual(world.calls, [['positions.stop'], ['positions.start', 'lowPower']]);
+  await world.engine.stopPositions();
+  await world.engine.stopPositions();
+  assert.equal(await world.engine.isDeliveringPositions(), false);
+});
+
+test('overlapping position calls run in order', async () => {
+  const world = load();
+  await Promise.all([world.engine.startPositions(moving), world.engine.startPositions(still), world.engine.stopPositions()]);
+  assert.deepEqual(world.calls.map(([name]) => name),
+    ['positions.stop', 'positions.start', 'positions.stop', 'positions.start', 'positions.stop']);
+  assert.equal(await world.engine.isDeliveringPositions(), false);
+});
+
+test('iOS keeps a running delivery when the profile stays the same, until it reports an error', async () => {
+  const world = load('ios');
+  const name = await positionTask(world);
+  world.calls.length = 0;
+  await world.engine.startPositions({ ...still, keepAwake: true });
+  assert.deepEqual(world.calls, []);
+  await world.run(name, null, { code: 1, message: 'ended' });
+  await world.engine.startPositions(moving);
+  assert.deepEqual(world.calls, [['positions.stop'], ['positions.start', 'default']]);
+});
+
+test('Android without the background permission watches in process, and uses the task once it is granted', async () => {
+  const world = load();
+  world.background = { granted: false, status: 'denied', scope: 'whenInUse' };
+  await world.engine.startPositions(moving);
+  assert.deepEqual(world.calls, [['positions.stop'], ['watch', 'otherNavigation']]);
+  assert.equal(await world.engine.isDeliveringPositions(), true);
+  world.watchers[0].onPosition(position);
+  world.watchers[0].onError({ code: 'E', message: 'refused' });
+  await settle();
+  assert.deepEqual(world.events.map((e) => e.type), ['position', 'error']);
+  world.calls.length = 0;
+  world.background = { granted: true, status: 'granted', scope: 'always' };
+  await world.engine.startPositions(moving);
+  assert.deepEqual(world.calls, [['watch.dispose'], ['positions.stop'], ['positions.start', 'otherNavigation']]);
+});
+
+test('stopPositions disposes the watcher', async () => {
+  const world = load();
+  world.background = { granted: false, status: 'denied', scope: 'whenInUse' };
+  await world.engine.startPositions(moving);
+  await world.engine.stopPositions();
+  assert.ok(world.calls.some(([name]) => name === 'watch.dispose'));
+  assert.equal(await world.engine.isDeliveringPositions(), false);
+});
+
+test('getPosition converts milliseconds to seconds', async () => {
+  const world = load();
+  const result = await world.engine.getPosition({ accuracy: 'balanced', timeoutMs: 1500, maximumAgeMs: 60_000 });
+  assert.equal(result.timestamp, 1000);
+  assert.deepEqual(world.calls, [['getPosition', { profile: 'default', timeout: 1.5, maxCachedAge: 60 }]]);
+  world.position = null;
+  assert.equal(await world.engine.getPosition({ accuracy: 'high', timeoutMs: 0, maximumAgeMs: 0 }), null);
+});
+
+test('the session gets the notification and stopOnTerminate on Android, and nothing on iOS', async () => {
+  const android = load();
+  await android.engine.startSession({ notification: { title: 'T', text: 'B' }, stopOnTerminate: true });
+  await android.engine.startSession({ stopOnTerminate: false });
+  await android.engine.stopSession();
+  assert.deepEqual(android.calls, [
+    ['session.start', { notificationTitle: 'T', notificationBody: 'B', stopOnTaskRemoved: true }],
+    ['session.start', { stopOnTaskRemoved: false }],
+    ['session.stop'],
+  ]);
+  const ios = load('ios');
+  await ios.engine.startSession({ stopOnTerminate: true });
+  await ios.engine.stopSession();
+  assert.deepEqual(ios.calls, []);
+});
+
+test('activity starts only with permission and stops only when running', async () => {
+  const world = load();
+  await world.engine.stopActivity();
+  world.motion = { granted: false };
+  assert.equal(await world.engine.startActivity(), false);
+  assert.deepEqual(world.calls, []);
+  world.motion = { granted: true };
+  assert.equal(await world.engine.startActivity(), true);
+  const [name] = world.registered;
+  const activities = Object.fromEntries(['automotive', 'cycling', 'running', 'walking', 'stationary', 'unknown']
+    .map((type) => [type, { detected: type === 'walking', confidence: type === 'walking' ? 2 : 0 }]));
+  await world.run(name, { activity: { activities, timestamp: 9 } });
+  assert.deepEqual(world.events, [{ type: 'activity', activity: { type: 'walking', confidence: 100 }, timestamp: 9 }]);
+  await world.engine.stopActivity();
+  world.fail['activity.start'] = new Error('no Google Play services');
+  assert.equal(await world.engine.startActivity(), false);
+});
+
+test('a wake uses a timer and one background task that repeated calls leave alone', async (t) => {
+  mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1000 });
+  t.after(() => mock.timers.reset());
+  const world = load();
+  await world.engine.setWake(2000);
+  await world.engine.setWake(3000);
+  assert.deepEqual(world.calls, [['background.register', { minimumInterval: 15 }]]);
+  mock.timers.tick(1000);
+  assert.deepEqual(world.events, []);
+  mock.timers.tick(1000);
+  assert.deepEqual(world.events, [{ type: 'wake' }]);
+  assert.equal(await world.run(world.wakeTask, null), 1);
+  assert.equal(world.events.length, 2);
+  await world.engine.setWake(4000);
+  await world.engine.setWake(null);
+  mock.timers.tick(5000);
+  assert.equal(world.events.length, 2);
+  assert.deepEqual(world.calls.map(([name]) => name), ['background.register', 'background.unregister']);
+});
+
+test('a wake beyond the timer limit does not fire early', async (t) => {
+  mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 0 });
+  t.after(() => mock.timers.reset());
+  const world = load();
+  await world.engine.setWake(2 ** 31 + 5000);
+  mock.timers.tick(2 ** 31 - 1);
+  assert.deepEqual(world.events, []);
+  mock.timers.tick(5001);
+  assert.deepEqual(world.events, [{ type: 'wake' }]);
+});
+
+test('without background tasks the timer remains and the reason is reported once', async (t) => {
+  mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 0 });
+  t.after(() => mock.timers.reset());
+  for (const limit of [(world) => { world.backgroundStatus = 1; }, (world) => { world.fail['background.register'] = new Error('no'); }]) {
+    const world = load();
+    limit(world);
+    // A core that is still busy with this event must not block setWake.
+    world.handler = (event) => { world.events.push(event); return new Promise(() => {}); };
+    const at = Date.now();
+    await world.engine.setWake(at + 10);
+    await world.engine.setWake(at + 20);
+    assert.deepEqual(world.events.map((e) => [e.type, e.source]), [['error', 'wake']]);
+    mock.timers.tick(20);
+    assert.equal(world.events[1].type, 'wake');
+  }
+});
+
+test('returning to the foreground sends the provider state, then a wake', async () => {
+  const world = load();
+  world.appState('background');
+  await settle();
+  assert.deepEqual(world.events, []);
+  world.appState('active');
+  await settle();
+  assert.deepEqual(world.events, [
+    { type: 'provider', provider: { enabled: true, authorization: 'always', precise: true } }, { type: 'wake' }]);
+  world.events.length = 0;
+  world.modules['expo-location/next'].Location.getForegroundPermissions = async () => { throw new Error('gone'); };
+  world.appState('active');
+  await settle();
+  assert.deepEqual(world.events, [{ type: 'wake' }]);
+});
+
+const rationale = { title: 'Why', message: 'Because', positiveAction: 'Go', negativeAction: 'No' };
+const notYet = { granted: false, status: 'undetermined', scope: 'whenInUse' };
+
+test('Android shows the rationale before the background request', async () => {
+  const world = load();
+  world.background = notYet;
+  const request = world.engine.requestPermission('backgroundLocation', rationale);
+  await settle();
+  assert.deepEqual(world.calls, []);
+  const [title, message, buttons] = world.alerts[0];
+  assert.deepEqual([title, message, ...buttons.map((b) => b.text)], ['Why', 'Because', 'No', 'Go']);
+  buttons[1].onPress();
+  await request;
+  assert.deepEqual(world.calls, [['requestBackground']]);
+});
+
+test('refusing or dismissing the rationale asks for nothing', async () => {
+  for (const refuse of [([, , buttons]) => buttons[0].onPress(), ([, , , options]) => options.onDismiss()]) {
+    const world = load();
+    world.background = notYet;
+    const request = world.engine.requestPermission('backgroundLocation', rationale);
+    await settle();
+    refuse(world.alerts[0]);
+    await request;
+    assert.deepEqual(world.calls, []);
+  }
+});
+
+test('a rationale that cannot be shown does not leave the request hanging', async () => {
+  const world = load();
+  world.background = notYet;
+  world.modules['react-native'].AppState.currentState = 'background';
+  await world.engine.requestPermission('backgroundLocation', rationale);
+  assert.deepEqual([world.alerts, world.calls], [[], []]);
+});
+
+test('asking for motion resolves when the app was built without it', async () => {
+  const world = load('ios');
+  world.fail.requestMotion = new Error('companion missing');
+  await world.engine.requestPermission('motion');
+});
+
+test('no rationale on iOS, without a text, or when already granted', async () => {
+  const ios = load('ios');
+  ios.background = notYet;
+  await ios.engine.requestPermission('backgroundLocation', rationale);
+  const plain = load();
+  plain.background = notYet;
+  await plain.engine.requestPermission('backgroundLocation');
+  const granted = load();
+  await granted.engine.requestPermission('backgroundLocation', rationale);
+  for (const world of [ios, plain, granted]) assert.equal(world.alerts.length, 0);
+  assert.deepEqual([ios.calls, plain.calls], [[['requestBackground']], [['requestBackground']]]);
+});
+
+test('the background request needs the foreground permission first', async () => {
+  const world = load();
+  world.foreground = { granted: false, status: 'denied', scope: 'notGranted' };
+  await assert.rejects(world.engine.requestPermission('backgroundLocation', rationale),
+    { name: 'LocorayError', code: 'permission-denied' });
+  assert.equal(world.alerts.length, 0);
+});
+
+test('the other permissions go to Expo; notifications exist on Android only', async () => {
+  const android = load();
+  for (const kind of ['location', 'notifications', 'motion']) await android.engine.requestPermission(kind);
+  assert.deepEqual(android.calls, [['requestForeground'], ['requestNotifications'], ['requestMotion']]);
+  const ios = load('ios');
+  await ios.engine.requestPermission('notifications');
+  assert.deepEqual(ios.calls, []);
+});
+
+test('features Expo lacks say why', async () => {
+  const android = load();
+  const ios = load('ios');
+  for (const result of [await android.engine.isPowerSaveMode(), await ios.engine.isPowerSaveMode(),
+    await android.engine.getBootId(), await android.engine.isIgnoringBatteryOptimizations()]) {
+    assert.equal(result.supported, false);
+    assert.ok(result.reason.length > 0);
+  }
+  assert.deepEqual(await ios.engine.isIgnoringBatteryOptimizations(), { supported: true, value: true });
+  assert.equal((await ios.engine.openBatterySettings()).supported, true);
+  assert.deepEqual(ios.calls, []);
+  assert.equal((await android.engine.openBatterySettings()).supported, true);
+  assert.deepEqual(android.calls, [['intent', 'android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS']]);
+});
+
+test('uuids are version 4, with and without a crypto global', (t) => {
+  const { engine } = load();
+  const v4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'crypto');
+  t.after(() => Object.defineProperty(globalThis, 'crypto', original));
+  const { crypto } = globalThis;
+  for (const value of [crypto, { getRandomValues: (bytes) => crypto.getRandomValues(bytes) }, undefined]) {
+    Object.defineProperty(globalThis, 'crypto', { value, configurable: true });
+    const uuids = new Set(Array.from({ length: 200 }, () => engine.createUuid()));
+    assert.equal(uuids.size, 200);
+    for (const uuid of uuids) assert.match(uuid, v4);
+  }
+});
+
+test('logs carry the package prefix', (t) => {
+  const { engine } = load();
+  const error = t.mock.method(console, 'error', () => {});
+  const log = t.mock.method(console, 'log', () => {});
+  engine.log('error', 'bad');
+  engine.log('info', 'fine');
+  assert.deepEqual(error.mock.calls[0].arguments, ['[locoray] bad']);
+  assert.deepEqual(log.mock.calls[0].arguments, ['[locoray] fine']);
+});
