@@ -73,7 +73,7 @@ iOS only. Keeps the app awake while stationary so the heartbeat fires on time. U
 - Type: `boolean`
 - Default: `false`
 
-When `true`, closing the app stops tracking. Locoray cannot tell why its process ended, so tracking also stops when the system ends the app or the device reboots.
+When `true`, closing the app stops tracking. Until the next time Locoray's JavaScript starts, its state still says that tracking is on; [`onEnabledChange`](../events/on-enabled-change) fires then. Locoray cannot tell why its process ended, so tracking also stops when the system ends the app or the device reboots.
 
 ## startOnBoot
 

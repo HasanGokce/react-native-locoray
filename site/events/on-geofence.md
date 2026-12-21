@@ -23,7 +23,7 @@ subscription.remove();
 | --- | --- | --- |
 | `identifier` | `string` | The geofence's identifier |
 | `action` | `string` | `ENTER` or `EXIT` |
-| `location` | [Location](../reference/location) | Position at the crossing; its `event` is `geofence`. It is stored in the queue, but [`onLocation`](./on-location) does not fire for it. If the device has no position, it is the centre of the geofence with the radius as accuracy |
+| `location` | [Location](../reference/location) | Position at the crossing, up to a minute old, or the last known one when no new position arrives; its `event` is `geofence`. It is stored in the queue, but [`onLocation`](./on-location) does not fire for it. If the device has no position, it is the centre of the geofence with the radius as accuracy |
 
 ## In the background
 
