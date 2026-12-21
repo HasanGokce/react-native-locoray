@@ -12,6 +12,7 @@ Most names are the same on purpose. These are the differences.
 | `registerHeadlessTask(fn)` (Android only) | [`defineBackgroundTask(fn)`](../api/background-task) on both platforms, at the top level of the entry file |
 | `getLocations()` | [`getLocations({ since, limit })`](../api/stored-locations#getlocations) |
 | `location.is_moving` | `location.isMoving` |
+| `debug: true` (notifications and sounds) | [`debug: true`](../reference/config#debug), notifications without sounds. Needs `expo-notifications`, and shows nothing in a release build unless it is `'always'` |
 | `onHttp`, `sync()`, `url`, `autoSync` | Not in v1. Read the queue and upload from your app |
 | `onSchedule`, `schedule` | Not in v1 |
 | `onAuthorization`, `onConnectivityChange`, `onNotificationAction`, `onLocationFilter` | Not in v1 |

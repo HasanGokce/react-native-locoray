@@ -33,6 +33,8 @@ export interface Config {
   notification?: NotificationOptions;
   backgroundPermissionRationale?: BackgroundPermissionRationale;
   logLevel?: LogLevel;
+  /** Local notifications that show what Locoray does. `true`: only in a development build. */
+  debug?: boolean | 'always';
 }
 
 /** Config with every default filled in. The two options without a default stay optional. */

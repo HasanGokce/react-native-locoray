@@ -88,7 +88,8 @@ export function createLocoray(engine: Engine): LocorayApi {
       throw error;
     }
     core.log('info', 'tracking is on');
-    core.delivery.emit('enabledchange', true);
+    core.emit('enabledchange', true);
+    if (core.active === null) core.reportBlocked();
   };
 
   const start = async (): Promise<State> => {
@@ -104,13 +105,22 @@ export function createLocoray(engine: Engine): LocorayApi {
       await core.reconcile(true);
       return toState(core.current);
     }, 'start');
-    if (alreadyOn !== null) return alreadyOn;
+    if (alreadyOn !== null && !core.debug.isActive()) return alreadyOn;
 
-    // Outside the lane: the dialog can stay open for as long as the user likes.
-    try {
-      await engine.requestPermission('motion');
-    } catch (error) {
-      core.fail('the motion permission could not be requested', error);
+    // Outside the lane: a dialog can stay open for as long as the user likes.
+    if (alreadyOn === null) {
+      try {
+        await engine.requestPermission('motion');
+      } catch (error) {
+        core.fail('the motion permission could not be requested', error);
+      }
+    }
+    if (core.debug.isActive()) {
+      try {
+        await engine.requestPermission('debugNotifications');
+      } catch (error) {
+        core.fail('the notification permission could not be requested', error);
+      }
     }
     return step(async (state) => {
       if (state.tracking === null && stops === stopsBefore) await turnOn(await readUsableProvider());
@@ -193,7 +203,7 @@ export function createLocoray(engine: Engine): LocorayApi {
             motion: markRecorded(moving.motion, position),
           },
         };
-      await core.store(location, next, () => { core.delivery.emit('location', location); });
+      await core.store(location, next, () => { core.emit('location', location); });
       return location;
     });
   };
@@ -256,7 +266,7 @@ export function createLocoray(engine: Engine): LocorayApi {
       const rationale = kind === 'backgroundLocation'
         ? await core.step(async () => (core.isConfigured ? core.current.config.backgroundPermissionRationale : undefined))
         : undefined;
-      await engine.requestPermission(kind, rationale);
+      await engine.requestPermission(kind === 'notifications' && core.debug.isActive() ? 'debugNotifications' : kind, rationale);
       try {
         await core.step(async () => { if (core.isConfigured) await core.checkProvider(null); });
       } catch (error) {

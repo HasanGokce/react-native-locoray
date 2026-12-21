@@ -22,7 +22,7 @@ Whether location services are on, and which location permission the app has. See
 requestPermission(kind: 'location' | 'backgroundLocation' | 'notifications'): Promise<void>
 ```
 
-Asks for one permission. Resolving means the request was made, not that it was granted. See [Permissions](../guide/permissions). `backgroundLocation` rejects with code `permission-denied` when `location` was not granted first.
+Asks for one permission. Resolving means the request was made, not that it was granted. See [Permissions](../guide/permissions). `backgroundLocation` rejects with code `permission-denied` when `location` was not granted first. On iOS `notifications` does nothing unless [`debug`](../reference/config#debug) is active.
 
 ## isPowerSaveMode
 

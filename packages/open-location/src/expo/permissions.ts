@@ -37,7 +37,9 @@ async function requestBackground(
   await Location.requestBackgroundPermissions();
 }
 
-export function createRequestPermission(platform: Engine['platform']): Engine['requestPermission'] {
+export function createRequestPermission(
+  platform: Engine['platform'], requestDebugNotifications: () => Promise<void>,
+): Engine['requestPermission'] {
   return async (kind, rationale) => {
     switch (kind) {
       case 'location':
@@ -49,6 +51,12 @@ export function createRequestPermission(platform: Engine['platform']): Engine['r
       case 'notifications':
         // iOS needs no notification for background location.
         if (platform === 'android') await Location.requestNotificationPermissions();
+        return;
+      case 'debugNotifications':
+        // As in `explain`: nobody could answer, and `start()` waits for this.
+        if (AppState.currentState === 'background') return;
+        if (platform === 'android') await Location.requestNotificationPermissions();
+        else await requestDebugNotifications();
         return;
       case 'motion':
         try {

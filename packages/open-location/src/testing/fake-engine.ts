@@ -45,7 +45,7 @@ export function fakePosition(
   };
 }
 
-type Operation = Exclude<keyof Engine, 'platform' | 'store' | 'now' | 'createUuid' | 'log'> | keyof EngineStore;
+type Operation = Exclude<keyof Engine, 'platform' | 'isDevelopment' | 'store' | 'now' | 'createUuid' | 'log'> | keyof EngineStore;
 
 export interface FakeEngine extends Engine {
   readonly device: FakeDevice;
@@ -65,7 +65,7 @@ export interface FakeEngine extends Engine {
 }
 
 export function createFakeEngine(
-  options: { platform?: 'ios' | 'android'; device?: FakeDevice } = {},
+  options: { platform?: 'ios' | 'android'; isDevelopment?: boolean | undefined; device?: FakeDevice } = {},
 ): FakeEngine {
   const device = options.device ?? createFakeDevice();
   const calls: FakeEngine['calls'] = [];
@@ -118,6 +118,7 @@ export function createFakeEngine(
 
   const engine: FakeEngine = {
     platform: options.platform ?? 'android',
+    isDevelopment: options.isDevelopment ?? true,
     store, device, calls, logs, positions,
     setEventHandler(next) {
       calls.push({ name: 'setEventHandler', args: [] });
@@ -153,6 +154,7 @@ export function createFakeEngine(
     isIgnoringBatteryOptimizations: () => call('isIgnoringBatteryOptimizations', [], () => copy(device.ignoringBatteryOptimizations)),
     openBatterySettings: () => call('openBatterySettings', [], () => ({ supported: true, value: undefined }) as const),
     getBootId: () => call('getBootId', [], () => copy(device.bootId)),
+    notify: (notification) => call('notify', [notification], () => undefined),
     now: () => device.now,
     createUuid: () => `uuid-${++device.uuids}`,
     log: (level, message) => { logs.push({ level, message }); },

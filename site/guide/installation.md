@@ -57,6 +57,19 @@ Either way Locoray still adds the iOS `location` background mode and the Android
 
 The alpha forced Android `minSdkVersion` to 26. Version 1 does not change it.
 
+### Debug notifications
+
+Only for the [`debug`](../reference/config#debug) option, which shows what Locoray does in local notifications:
+
+```sh
+bunx expo install expo-notifications
+```
+
+The package changes your native app, in release builds too, so leave it out if you do not use it. Read in its source for SDK 59, not checked in a built app:
+
+- iOS: `expo prebuild` adds the push notification entitlement (`aps-environment`), and your provisioning profile must then allow push. Local notifications do not need it. To leave it out, list `["expo-notifications", { "enableRemoteNotifications": false }]` in `plugins`.
+- Android: it adds Firebase Messaging, a service, a broadcast receiver, an activity and the permissions `POST_NOTIFICATIONS` and `RECEIVE_BOOT_COMPLETED`. Locoray's plugin already adds both permissions.
+
 ## Define the background task
 
 Events can arrive when your app has no UI. Register the handler at the top level of your entry file, before the app component:

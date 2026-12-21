@@ -5,6 +5,7 @@ import { AppState, Linking, Platform } from 'react-native';
 import type { Engine, EngineEventHandler, RegionGroup, Support } from '../engine.js';
 import { messageOf } from './async.js';
 import { movingProfile, toPosition } from './mapping.js';
+import { createDebugNotifications } from './notifications.js';
 import { createRequestPermission, getProviderState } from './permissions.js';
 import { createDelivery } from './positions.js';
 import { createSession } from './session.js';
@@ -41,6 +42,8 @@ export function createExpoEngine(): Engine {
     internal: new GeofencingHandle(REGION_TASKS.internal),
   };
 
+  const debugNotifications = createDebugNotifications(platform, log);
+
   const onForeground = async () => {
     try {
       await emit({ type: 'provider', provider: await getProviderState() });
@@ -52,6 +55,7 @@ export function createExpoEngine(): Engine {
 
   return {
     platform,
+    isDevelopment: typeof __DEV__ !== 'undefined' && __DEV__,
     store: createExpoStore(
       () => openDatabaseAsync(DATABASE), () => deleteDatabaseAsync(DATABASE), (message) => log('error', message),
     ),
@@ -103,7 +107,7 @@ export function createExpoEngine(): Engine {
     setWake: createWake(emit),
 
     getProviderState,
-    requestPermission: createRequestPermission(platform),
+    requestPermission: createRequestPermission(platform, debugNotifications.requestPermission),
 
     isPowerSaveMode: async () => unsupported('Expo cannot read the power-save state; it needs the native module.'),
     isIgnoringBatteryOptimizations: async () => (platform === 'ios'
@@ -117,6 +121,8 @@ export function createExpoEngine(): Engine {
       return { supported: true, value: undefined };
     },
     getBootId: async () => unsupported('Expo cannot identify a device boot; it needs the native module.'),
+
+    notify: debugNotifications.notify,
 
     now: () => Date.now(),
     createUuid,

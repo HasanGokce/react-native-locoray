@@ -16,8 +16,8 @@ const LISTENERS = {
  * One JavaScript context on a device. Calling it again with the same device is a cold start.
  * `headless`: no listeners, only the background task, like an app that was closed.
  */
-function open(device = createFakeDevice(), { platform = 'android', headless = false } = {}) {
-  const engine = createFakeEngine({ platform, device });
+function open(device = createFakeDevice(), { platform = 'android', headless = false, isDevelopment } = {}) {
+  const engine = createFakeEngine({ platform, device, isDevelopment });
   const locoray = createLocoray(engine);
   const events = [];
   if (headless) locoray.defineBackgroundTask(async (event) => { events.push(event); });

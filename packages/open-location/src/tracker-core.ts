@@ -1,3 +1,4 @@
+import { createDebug, type Debug } from './debug.js';
 import { createDelivery, type Delivery } from './delivery.js';
 import type { Engine, EngineEvent, EnginePosition, Region } from './engine.js';
 import { crossGeofence } from './geofences.js';
@@ -14,7 +15,10 @@ import {
   allOff, allUnknown, applyRegistrations, hold, isOff, nothingRegistered, setKnown, wantedRegistrations,
   wasRetriedWithin, type RegistrationKey,
 } from './tracker-registrations.js';
-import { LocorayError, type Activity, type Location, type LocationEvent, type LogLevel, type ProviderState } from './types.js';
+import {
+  LocorayError,
+  type Activity, type EventMap, type EventName, type Location, type LocationEvent, type LogLevel, type ProviderState,
+} from './types.js';
 
 const SECOND_MS = 1000;
 /** A last fix this young stands for the current position in a motion change or a crossing. */
@@ -55,6 +59,7 @@ export function startTracking(now: number, blocked: boolean, bootId: string | nu
  */
 export class TrackerCore {
   readonly delivery: Delivery;
+  readonly debug: Debug;
   readonly queue: LocationQueue;
   private state: PersistedState | null = null;
   /** The state as it was last read or written. */
@@ -72,6 +77,7 @@ export class TrackerCore {
   private tail: Promise<unknown> = Promise.resolve();
 
   constructor(readonly engine: Engine) {
+    this.debug = createDebug(engine, () => this.state?.config, (message) => this.print('error', message));
     this.delivery = createDelivery((error, name) => this.log('error', `the app's ${name} handler failed: ${messageOf(error)}`));
     this.queue = createLocationQueue(engine.store, (error) => this.fail('old locations could not be removed', error));
   }
@@ -114,10 +120,23 @@ export class TrackerCore {
       this.fail(`the ${event.type} event could not be handled`, error);
     }
     await this.delivery.idle();
+    // Last: an error of the app's handler is shown too.
+    await this.debug.idle();
+  }
+
+  /** For the developer first, because app code can throw or block. */
+  emit<K extends EventName>(name: K, params: EventMap[K]): void {
+    this.debug.event(name, params);
+    this.delivery.emit(name, params);
   }
 
   /** Messages never contain coordinates. */
   log(level: Exclude<LogLevel, 'off'>, message: string): void {
+    if (level === 'error') this.debug.error(message);
+    this.print(level, message);
+  }
+
+  private print(level: Exclude<LogLevel, 'off'>, message: string): void {
     // Without a config nobody chose a level, and an unreadable state must not go unnoticed.
     const chosen = this.state?.config.logLevel ?? 'error';
     if (LOG_LEVELS.indexOf(level) > LOG_LEVELS.indexOf(chosen)) return;
@@ -348,7 +367,7 @@ export class TrackerCore {
       failure = error;
     }
     this.log('info', 'tracking is off');
-    this.delivery.emit('enabledchange', false);
+    this.emit('enabledchange', false);
     await this.reconcile(true);
     return failure;
   }
@@ -378,14 +397,19 @@ export class TrackerCore {
     if (isChange) this.update({ provider });
     if (tracking !== null && !tracking.blocked && isBlocking(provider)) {
       this.track({ blocked: true, heartbeat: null });
-      this.log('info', 'tracking is blocked: location services or the permission are missing');
+      this.reportBlocked();
     } else if (tracking !== null && previous !== null && previous.authorization !== authorization) {
       // What the OS accepted under the old permission may not work in the background.
       this.registerAgain = true;
     }
     if (!isChange) return;
     await this.save();
-    if (previous !== null) this.delivery.emit('providerchange', provider);
+    if (previous !== null) this.emit('providerchange', provider);
+  }
+
+  reportBlocked(): void {
+    this.log('info', 'tracking is blocked: location services or the permission are missing');
+    this.debug.show('tracking blocked', 'Location services or the permission are missing.');
   }
 
   /** Tracking begins again as moving. Returns whether `position` was recorded. */
@@ -393,6 +417,7 @@ export class TrackerCore {
     const { tracking } = this.current;
     if (tracking === null) return false;
     this.log('info', 'tracking is no longer blocked');
+    this.debug.show('tracking resumed', 'Location is available again.');
     const motion = startMotion(this.engine.now());
     if (tracking.motion.isMoving) {
       this.track({ blocked: false, motion });
@@ -464,8 +489,8 @@ export class TrackerCore {
     const next = { ...tracking, heartbeat, changePending: false, motion: markRecorded(tracking.motion, position) };
     await this.record(next, position, odometer, 'motionchange', (location) => {
       this.log('info', isMoving ? 'the device is moving' : 'the device is stationary');
-      this.delivery.emit('location', location);
-      this.delivery.emit('motionchange', { isMoving, location });
+      this.emit('location', location);
+      this.emit('motionchange', { isMoving, location });
     });
   }
 
@@ -494,7 +519,7 @@ export class TrackerCore {
     if (tracking === null) return;
     const step = onPosition(tracking.motion, position, this.motionSettings, source);
     const next = { ...tracking, motion: step.state };
-    const emit = (location: Location) => { this.delivery.emit('location', location); };
+    const emit = (location: Location) => { this.emit('location', location); };
     if (step.late !== undefined) {
       const { detour, remaining } = step.late;
       await this.record(next, position, this.current.odometer + detour, null, emit, remaining);
@@ -550,8 +575,8 @@ export class TrackerCore {
     }
     const next = { ...tracking, heartbeat, motion: step.state };
     await this.record(next, position, this.current.odometer, 'heartbeat', (location) => {
-      this.delivery.emit('location', location);
-      this.delivery.emit('heartbeat', { location });
+      this.emit('location', location);
+      this.emit('heartbeat', { location });
     });
   }
 
@@ -631,7 +656,7 @@ export class TrackerCore {
     this.track({ activity: current });
     if (current.type !== before.activity.type) {
       await this.save();
-      this.delivery.emit('activitychange', current);
+      this.emit('activitychange', current);
     }
     const step = onActivity(before.motion, current, timestamp, this.motionSettings);
     if (step.change === true) await this.startMoving(step.state);
@@ -643,7 +668,7 @@ export class TrackerCore {
     if (this.current.powerSave === enabled) return;
     this.update({ powerSave: enabled });
     await this.save();
-    this.delivery.emit('powersavechange', enabled);
+    this.emit('powersavechange', enabled);
   }
 
   private async onOwnRegionExit(identifier: string): Promise<void> {
@@ -714,7 +739,7 @@ export class TrackerCore {
     });
     const lastFix = found === null ? tracking.lastFix : newerFix(tracking.lastFix, found, this.engine.now());
     await this.store(location, { geofences: entries, tracking: { ...tracking, lastFix } }, () => {
-      this.delivery.emit('geofence', { identifier, action, location });
+      this.emit('geofence', { identifier, action, location });
     });
   }
 }

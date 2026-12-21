@@ -15,6 +15,7 @@ export const defaultConfig: Readonly<ResolvedConfig> = Object.freeze({
   maxRecords: 1000,
   maxDaysToPersist: 3,
   logLevel: 'off',
+  debug: false,
 });
 
 const fail = (message: string): never => {
@@ -38,6 +39,11 @@ function oneOf<T extends string>(name: string, value: unknown, allowed: readonly
 
 function bool(name: string, value: unknown): boolean {
   if (typeof value !== 'boolean') return fail(`${name} must be true or false`);
+  return value;
+}
+
+function debugMode(name: string, value: unknown): boolean | 'always' {
+  if (typeof value !== 'boolean' && value !== 'always') return fail(`${name} must be true, false or 'always'`);
   return value;
 }
 
@@ -88,6 +94,7 @@ function parse(input: unknown): Partial<Config> {
       case 'notification': out.notification = notification(value); break;
       case 'backgroundPermissionRationale': out.backgroundPermissionRationale = rationale(value); break;
       case 'logLevel': out.logLevel = oneOf(key, value, logLevels); break;
+      case 'debug': out.debug = debugMode(key, value); break;
       default: fail(`${key} is not a known config option`);
     }
   }
