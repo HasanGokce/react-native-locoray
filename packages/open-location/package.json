@@ -13,7 +13,7 @@
     "LICENSE"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "node -e \"require('node:fs').rmSync('build', { recursive: true, force: true })\" && tsc -p tsconfig.json",
     "test": "bun run build && tsc -p tsconfig.types.json && node --test tests/*.test.cjs",
     "prepack": "bun run build",
     "prepublishOnly": "bun run test",
