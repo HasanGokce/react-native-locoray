@@ -6,6 +6,8 @@ Locoray v1 is not released yet and nothing on this page has been verified on phy
 
 Circular geofences. Crossing one fires [`onGeofence`](../events/on-geofence), also when the app is closed. The OS allows 20 regions on iOS and 100 on Android for the whole app. Locoray itself uses one region on both platforms (on Android while the device is stationary), so your app can add 19 on iOS and 99 on Android. Adding more throws an `invalid-argument` error and adds none of the new geofences.
 
+Geofences are monitored while tracking is on. You can add them at any time: they are stored, and monitoring begins with [`start()`](./lifecycle#start). They need the background location permission. On Android an identifier can have at most 89 characters.
+
 ## addGeofence
 
 ```ts

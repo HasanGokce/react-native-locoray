@@ -14,9 +14,11 @@ Every `on*` method takes a callback and returns a subscription with `remove()`.
 | [`onProviderChange`](./on-provider-change) | Location services were switched on or off, or the location permission changed |
 | [`onHeartbeat`](./on-heartbeat) | Every `heartbeatInterval` seconds while the device is stationary |
 | [`onGeofence`](./on-geofence) | The device entered or left a geofence added with `addGeofence` |
-| [`onEnabledChange`](./on-enabled-change) | Tracking was turned on or off, by `start()`, `stop()` or the Android notification |
+| [`onEnabledChange`](./on-enabled-change) | Tracking was turned on or off |
 | [`onPowerSaveChange`](./on-power-save-change) | Battery saver (Android) or Low Power Mode (iOS) was switched on or off |
 
 ## Listening when the app is closed
 
-Listeners live in your React code, so they do not exist when the app was closed. Every event is also delivered to the handler registered with [`defineBackgroundTask`](../api/background-task).
+Listeners live in your React code, so they do not exist when the app was closed. An event without a listener goes to the handler registered with [`defineBackgroundTask`](../api/background-task). An event that has a listener does not go to the handler.
+
+A listener may be `async`. Locoray keeps the background time open until its promise settles.

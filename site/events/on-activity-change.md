@@ -4,7 +4,7 @@
 Locoray v1 is not released yet and nothing on this page has been verified on physical devices. Names and defaults can change before `1.0.0-beta.0`.
 :::
 
-Fires when: The detected activity changed.
+Fires when: The detected activity type changed. A new confidence for the same type does not fire it.
 
 ## Usage
 
@@ -22,7 +22,7 @@ subscription.remove();
 | Field | Type | Notes |
 | --- | --- | --- |
 | `type` | `string` | `still`, `walking`, `on_foot`, `running`, `on_bicycle`, `in_vehicle` or `unknown` |
-| `confidence` | `number` | 0 to 100 |
+| `confidence` | `number` | 0 to 100. Expo reports three levels, given as 33, 66 and 100 |
 
 ## In the background
 
@@ -30,4 +30,4 @@ When the app is closed and no listener exists, this event goes to the [backgroun
 
 ## Platform notes
 
-Needs the motion permission. On iOS it is delivered only while the app process is running.
+Needs the motion permission, which [`start()`](../api/lifecycle#start) asks for. On iOS it is delivered only while the app process is running.

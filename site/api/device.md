@@ -22,7 +22,7 @@ Whether location services are on, and which location permission the app has. See
 requestPermission(kind: 'location' | 'backgroundLocation' | 'notifications'): Promise<void>
 ```
 
-Asks for one permission. Resolving means the request was made, not that it was granted. See [Permissions](../guide/permissions).
+Asks for one permission. Resolving means the request was made, not that it was granted. See [Permissions](../guide/permissions). `backgroundLocation` rejects with code `permission-denied` when `location` was not granted first.
 
 ## isPowerSaveMode
 
@@ -32,6 +32,10 @@ isPowerSaveMode(): Promise<boolean>
 
 Whether battery saver or Low Power Mode is on.
 
+:::info Not in this build
+Expo cannot read this. Until Locoray's native module is added, the call rejects with code `unsupported` on both platforms.
+:::
+
 ## isIgnoringBatteryOptimizations
 
 ```ts
@@ -40,10 +44,14 @@ isIgnoringBatteryOptimizations(): Promise<boolean>
 
 Android: whether the app is exempt from battery optimisation. Always `true` on iOS.
 
+:::info Not in this build
+On Android the call rejects with code `unsupported` until Locoray's native module is added.
+:::
+
 ## openBatterySettings
 
 ```ts
 openBatterySettings(): Promise<void>
 ```
 
-Android: opens the system battery optimisation screen for the app. Does nothing on iOS.
+Android: opens the system list of apps for battery optimisation, where the user picks your app. Does nothing on iOS.

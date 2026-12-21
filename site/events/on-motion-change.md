@@ -22,7 +22,7 @@ subscription.remove();
 | Field | Type | Notes |
 | --- | --- | --- |
 | `isMoving` | `boolean` | The new state |
-| `location` | [Location](../reference/location) | Position at the change; its `event` is `motionchange` |
+| `location` | [Location](../reference/location) | Position at the change; its `event` is `motionchange`. If no position is known yet, the event waits for the first one |
 
 ## In the background
 

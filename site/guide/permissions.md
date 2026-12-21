@@ -23,7 +23,9 @@ await Locoray.requestPermission('backgroundLocation');
 await Locoray.requestPermission('notifications');
 ```
 
-A resolved promise means the request was made, not that it was granted. Read the result with [`getProviderState()`](../api/device#getproviderstate) and listen to [`onProviderChange`](../events/on-provider-change), because the user can change it later in system settings.
+A resolved promise means the request was made, not that it was granted. The motion permission has no call of its own: [`start()`](../api/lifecycle#start) asks for it.
+
+Read the result with [`getProviderState()`](../api/device#getproviderstate) and listen to [`onProviderChange`](../events/on-provider-change), because the user can change it later in system settings.
 
 On Android, set [`backgroundPermissionRationale`](../reference/config#backgroundpermissionrationale) to explain the background permission before the system screen opens.
 

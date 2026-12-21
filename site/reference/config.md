@@ -27,7 +27,7 @@ Passed to [`ready()`](../api/lifecycle#ready) and [`setConfig()`](../api/lifecyc
 - Type: `'high' | 'balanced'`
 - Default: `'high'`
 
-Position accuracy. `balanced` uses less battery.
+Position accuracy. `balanced` uses less battery on Android, where positions then arrive at least 100 metres and about one minute apart, whatever `distanceFilter` says. On iOS both values behave the same in this build.
 
 ## distanceFilter
 
@@ -35,7 +35,7 @@ Position accuracy. `balanced` uses less battery.
 - Default: `50`
 - Range: 0 to 10000 metres
 
-Metres the device must move before the next position is recorded while moving.
+Metres the device must move before the next position is recorded while moving. The distance must also be larger than the accuracy of the new position, otherwise it does not prove movement. `0` records every position.
 
 ## stopTimeout
 
@@ -66,14 +66,14 @@ Seconds between heartbeats while stationary.
 - Type: `boolean`
 - Default: `false`
 
-iOS only. Keeps the app awake while stationary so the heartbeat fires on time. Uses more battery.
+iOS only. Keeps the app awake while stationary so the heartbeat fires on time. Uses more battery: Expo has no low-accuracy mode for this, so positions keep arriving about once per second.
 
 ## stopOnTerminate
 
 - Type: `boolean`
 - Default: `false`
 
-When `true`, closing the app stops tracking.
+When `true`, closing the app stops tracking. Locoray cannot tell why its process ended, so tracking also stops when the system ends the app or the device reboots.
 
 ## startOnBoot
 
@@ -81,6 +81,10 @@ When `true`, closing the app stops tracking.
 - Default: `true`
 
 Resume tracking after the device reboots.
+
+:::info Not in this build
+`false` has no effect yet: Expo registers its background work again after a reboot, and Locoray cannot see that a reboot happened without its native module. Use `stopOnTerminate: true` or call `stop()`.
+:::
 
 ## maxRecords
 
