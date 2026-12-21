@@ -4,7 +4,7 @@
 Locoray v1 is not released yet and nothing on this page has been verified on physical devices. Names and defaults can change before `1.0.0-beta.0`.
 :::
 
-Passed to [`ready()`](../api/lifecycle#ready) and [`setConfig()`](../api/lifecycle#setconfig).
+Passed to [`ready()`](../api/lifecycle#ready) and [`setConfig()`](../api/lifecycle#setconfig). An invalid or unknown option makes the call reject with code `invalid-argument`.
 
 | Option | Type | Default |
 | --- | --- | --- |
@@ -33,6 +33,7 @@ Position accuracy. `balanced` uses less battery.
 
 - Type: `number`
 - Default: `50`
+- Range: 0 to 10000 metres
 
 Metres the device must move before the next position is recorded while moving.
 
@@ -40,6 +41,7 @@ Metres the device must move before the next position is recorded while moving.
 
 - Type: `number`
 - Default: `5`
+- Range: 1 to 1440 minutes
 
 Minutes without movement before the state becomes stationary.
 
@@ -47,6 +49,7 @@ Minutes without movement before the state becomes stationary.
 
 - Type: `number`
 - Default: `150`
+- Range: 50 to 5000 metres
 
 Metres. Leaving this circle around the stationary position switches back to moving.
 
@@ -54,6 +57,7 @@ Metres. Leaving this circle around the stationary position switches back to movi
 
 - Type: `number`
 - Default: `900`
+- Range: 60 to 86400 seconds
 
 Seconds between heartbeats while stationary.
 
@@ -82,6 +86,7 @@ Resume tracking after the device reboots.
 
 - Type: `number`
 - Default: `1000`
+- Range: whole number, 1 to 100000
 
 Size of the local queue. The oldest records are dropped first.
 
@@ -89,6 +94,7 @@ Size of the local queue. The oldest records are dropped first.
 
 - Type: `number`
 - Default: `3`
+- Range: 1 to 365 days
 
 Records older than this many days are dropped.
 
