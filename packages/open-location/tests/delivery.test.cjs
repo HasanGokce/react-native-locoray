@@ -246,3 +246,49 @@ test('adding or removing during an emit only affects the next one', () => {
   delivery.emit('enabledchange', true);
   assert.deepEqual(seen, ['first', 'second', 'added']);
 });
+
+test('idle waits for a pending async listener without holding up other deliveries', async () => {
+  const { delivery } = setup();
+  const seen = [];
+  let finish;
+  delivery.listen('enabledchange', (enabled) => {
+    seen.push(enabled);
+    return enabled ? new Promise((resolve) => { finish = resolve; }) : undefined;
+  });
+  delivery.defineBackgroundTask(async ({ name }) => { seen.push(name); });
+  delivery.emit('enabledchange', true);
+  delivery.emit('enabledchange', false);
+  delivery.emit('powersavechange', true);
+  let idle = false;
+  const waiting = delivery.idle().then(() => { idle = true; });
+  await turn();
+  assert.deepEqual(seen, [true, false, 'powersavechange']);
+  assert.equal(idle, false);
+  finish();
+  await waiting;
+});
+
+test('idle resolves after a listener rejects, once the rejection is reported', async () => {
+  const { delivery, errors } = setup();
+  const failure = new Error('upload failed');
+  delivery.listen('enabledchange', async () => { await turn(); throw failure; });
+  delivery.emit('enabledchange', true);
+  await delivery.idle();
+  assert.deepEqual(errors, [[failure, 'enabledchange']]);
+});
+
+test('idle also waits for a listener promise added while it waits', async () => {
+  const { delivery } = setup();
+  const finish = [];
+  delivery.listen('enabledchange', () => new Promise((resolve) => { finish.push(resolve); }));
+  delivery.emit('enabledchange', true);
+  let idle = false;
+  const waiting = delivery.idle().then(() => { idle = true; });
+  await turn();
+  delivery.emit('enabledchange', false);
+  finish[0]();
+  await turn();
+  assert.equal(idle, false);
+  finish[1]();
+  await waiting;
+});

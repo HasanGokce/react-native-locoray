@@ -11,8 +11,9 @@ export interface Delivery {
   /** Calls listeners before it returns; only queues the background task. Never throws. */
   emit<K extends EventName>(name: K, params: EventMap[K]): void;
   /**
-   * Resolves when no background task call is running or queued. Never await it from a method
-   * that the handler can call: the handler would wait for itself.
+   * Resolves when no background task call is running or queued and no listener's promise is
+   * pending. Never await it from a method that app code can call: a handler or listener
+   * that awaits the method would wait for itself.
    */
   idle(): Promise<void>;
 }
@@ -40,6 +41,15 @@ export function createDelivery(
   let backgroundHandler: BackgroundHandler | null = null;
   /** Settles after the last queued handler call. It never rejects. */
   let queue: Promise<void> = Promise.resolve();
+
+  /** Unfinished work only: each promise removes itself, as tracking can run for days. */
+  const pending = new Set<Promise<void>>();
+
+  /** `work` must not reject. */
+  const track = (work: Promise<void>) => {
+    const tracked: Promise<void> = work.then(() => { pending.delete(tracked); });
+    pending.add(tracked);
+  };
 
   const report = (error: unknown, name: EventName) => {
     try {
@@ -97,9 +107,11 @@ export function createDelivery(
       for (const { callback } of receivers) {
         try {
           const result: unknown = callback(JSON.parse(payload));
-          // An async listener is allowed; only its rejection is of interest.
           if (isThenable(result)) {
-            Promise.resolve(result).catch((error: unknown) => { report(error, name); });
+            track(Promise.resolve(result).then(
+              () => undefined,
+              (error: unknown) => { report(error, name); },
+            ));
           }
         } catch (error) {
           report(error, name);
@@ -107,15 +119,12 @@ export function createDelivery(
       }
       if (receivers.length === 0 && handler !== null) {
         queue = queue.then(() => runHandler(handler, name, payload));
+        track(queue);
       }
     },
 
     async idle() {
-      let seen: Promise<void>;
-      do {
-        seen = queue;
-        await seen;
-      } while (seen !== queue);
+      while (pending.size > 0) await Promise.all(pending);
     },
   };
 }
