@@ -48,6 +48,7 @@ Locoray.defineBackgroundTask(async (event) => {
 ## Rules
 
 - The handler is called for one event at a time, in order.
-- Finish quickly. The OS gives background work a short time, about 30 seconds.
+- Finish quickly. The OS gives background work a short time, about 30 seconds or less.
+- Put a time limit on network requests. Later events wait until the promise of the current one settles, so a request that never ends blocks them all.
 - Do not rely on in-memory state. Each wake can be a fresh JavaScript start.
 - Which events can wake a closed app differs by platform. See [When the app is closed](../guide/closed-app).

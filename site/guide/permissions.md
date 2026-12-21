@@ -33,6 +33,7 @@ On Android, set [`backgroundPermissionRationale`](../reference/config#background
 
 | Missing | Result |
 | --- | --- |
-| Background location | Tracking works only while the app is visible; nothing wakes a closed app |
+| Background location | Tracking is only reliable while the app is visible; nothing wakes a closed app |
+| Precise location | Positions are approximate. On Android, geofences do not work, including the one Locoray uses to notice that the device leaves a stationary position |
 | Motion | Stationary detection falls back to position data only |
 | Notifications (Android) | Tracking still runs; the notification is not shown in the drawer |

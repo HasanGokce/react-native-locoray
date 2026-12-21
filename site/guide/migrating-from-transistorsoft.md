@@ -21,11 +21,21 @@ Most names are the same on purpose. These are the differences.
 ## Uploading locations yourself
 
 ```ts
-Locoray.onLocation(async () => {
+let running: Promise<void> | null = null;
+
+async function uploadBatch() {
   const batch = await Locoray.getLocations({ limit: 100 });
-  const ok = await upload(batch);
+  const ok = await upload(batch); // with a time limit
   if (ok) await Promise.all(batch.map((l) => Locoray.destroyLocation(l.uuid)));
-});
+}
+
+// One upload at a time, so no location is sent twice.
+function uploadPending() {
+  running ??= uploadBatch().finally(() => { running = null; });
+  return running;
+}
+
+Locoray.onLocation(() => uploadPending());
 ```
 
-Do the same in [`defineBackgroundTask`](../api/background-task) so uploads continue when the app is closed.
+Call the same function in [`defineBackgroundTask`](../api/background-task) so uploads continue when the app is closed. If the app is ended between the upload and the deletion, the same locations are sent again, so let your server ignore a `uuid` it already has.

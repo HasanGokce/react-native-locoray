@@ -43,7 +43,7 @@ Metres the device must move before the next position is recorded while moving. T
 - Default: `5`
 - Range: 1 to 1440 minutes
 
-Minutes without movement before the state becomes stationary.
+Minutes without movement before the state becomes stationary. Locoray checks this whenever its JavaScript runs. When no position or activity update arrives, that can be much later: the system runs Locoray's background task at most every 15 minutes, and only with a network connection.
 
 ## stationaryRadius
 
@@ -66,7 +66,7 @@ Seconds between heartbeats while stationary.
 - Type: `boolean`
 - Default: `false`
 
-iOS only. Keeps the app awake while stationary so the heartbeat fires on time. Uses more battery: Expo has no low-accuracy mode for this, so positions keep arriving about once per second.
+iOS only. Meant to keep the app awake while stationary so the heartbeat fires on time. This is unverified: iOS may pause position delivery for a device that lies still. Uses more battery: Expo has no low-accuracy mode for this, so Locoray asks for the same positions as while moving, about one per second.
 
 ## stopOnTerminate
 

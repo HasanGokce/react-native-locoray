@@ -45,4 +45,4 @@ Some manufacturers add their own battery restrictions. Use [`isIgnoringBatteryOp
 | App swiped away | Tracking pauses, then resumes when the device leaves the geofence Locoray keeps around the last position |
 | Device rebooted | Resumes after the first unlock, on the next significant movement |
 
-iOS does not wake an app for motion activity, and it schedules background tasks when it chooses. That is why the [heartbeat](../events/on-heartbeat) is best effort on iOS unless `preventSuspend` is on.
+iOS does not wake an app for motion activity, and it schedules background tasks when it chooses. That is why the [heartbeat](../events/on-heartbeat) is best effort on iOS unless `preventSuspend` is on, which is not proven on devices yet.
