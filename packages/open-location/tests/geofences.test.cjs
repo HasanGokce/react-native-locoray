@@ -32,6 +32,12 @@ test('invalid input throws and adds nothing', () => {
   invalid(() => g.addGeofences(base, [fence('d'), fence('d')], 'ios'));
 });
 
+test('Android allows 89 characters in an identifier, iOS has no such limit', () => {
+  assert.equal(g.addGeofences([], [fence('x'.repeat(89))], 'android').length, 1);
+  invalid(() => g.addGeofences([], [fence('x'.repeat(90))], 'android'));
+  assert.equal(g.addGeofences([], [fence('x'.repeat(90))], 'ios').length, 1);
+});
+
 test('the platform limit counts the total after adding', () => {
   const many = (n, p = 'g') => Array.from({ length: n }, (_, i) => fence(`${p}${i}`));
   const full = g.addGeofences([], many(19), 'ios');

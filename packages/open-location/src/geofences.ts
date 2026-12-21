@@ -13,6 +13,9 @@ export function geofenceLimit(platform: 'ios' | 'android'): number {
   return platform === 'ios' ? 19 : 99;
 }
 
+/** Expo's task name, a slash and the identifier share Android's 100 characters. */
+const ANDROID_IDENTIFIER_LENGTH = 89;
+
 const bad = (message: string): never => {
   throw new LocorayError('invalid-argument', message);
 };
@@ -50,6 +53,9 @@ export function addGeofences(
   const seen = new Set<string>();
   const fences = added.map((g) => {
     const n = normalise(g);
+    if (platform === 'android' && n.identifier.length > ANDROID_IDENTIFIER_LENGTH) {
+      bad(`a geofence identifier can have at most ${ANDROID_IDENTIFIER_LENGTH} characters on Android`);
+    }
     if (seen.has(n.identifier)) bad(`geofence "${n.identifier}" appears twice in one call`);
     seen.add(n.identifier);
     return n;
