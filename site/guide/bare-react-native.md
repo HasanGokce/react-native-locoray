@@ -14,10 +14,29 @@ The difference from an Expo app is the config plugin: it only runs with `expo pr
 
 ## iOS
 
-- `Info.plist`: location usage descriptions (when-in-use and always), the motion usage description, and `UIBackgroundModes` containing `location`.
+These are the `Info.plist` entries the plugin writes, as checked by the plugin tests. Text values are the `expo-location` defaults unless you set the plugin options.
+
+- `NSLocationWhenInUseUsageDescription`, `NSLocationAlwaysAndWhenInUseUsageDescription`, `NSLocationAlwaysUsageDescription`: location usage texts (the "always" text from `backgroundLocationPermission` goes into both always keys).
+- `NSMotionUsageDescription`: motion usage text.
+- `NSLocationTemporaryUsageDescriptionDictionary` with the key `ExpoLocationFullAccuracy`: text for asking for precise location.
+- `UIBackgroundModes`: `location`, `fetch` and `processing`.
+- `BGTaskSchedulerPermittedIdentifiers`: `com.expo.modules.backgroundtask.processing`.
+- `ExpoLocation_motionActivityEnabled`: `true`.
 
 ## Android
 
-- `AndroidManifest.xml`: fine, coarse and background location, activity recognition, notifications, foreground service and foreground service location permissions, and boot completed.
+These are the `AndroidManifest.xml` permissions the plugin writes:
 
-The exact keys and entries will be listed here when the beta ships.
+- `android.permission.ACCESS_COARSE_LOCATION`
+- `android.permission.ACCESS_FINE_LOCATION`
+- `android.permission.ACCESS_BACKGROUND_LOCATION`
+- `android.permission.FOREGROUND_SERVICE`
+- `android.permission.FOREGROUND_SERVICE_LOCATION`
+- `android.permission.POST_NOTIFICATIONS`
+- `android.permission.ACTIVITY_RECOGNITION`
+- `com.google.android.gms.permission.ACTIVITY_RECOGNITION`
+- `android.permission.RECEIVE_BOOT_COMPLETED`
+
+With `androidNotificationIcon`, it also adds a `meta-data` entry `expo.modules.location.foreground_service_icon` that points to the drawable `location_foreground_service_icon`, and writes that drawable in five sizes.
+
+Whether these entries are enough on a real device is unverified.

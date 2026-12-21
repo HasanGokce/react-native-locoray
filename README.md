@@ -1,77 +1,34 @@
-# Locoray — React Native & Expo Background Location SDK
+# Locoray
 
-**Locoray by YonoLabs · Background location. Visible control.**
+Open-source background location tracking for Expo, built on Expo SDK 59's location API. It aims to be a free replacement for Transistorsoft's `react-native-background-geolocation` in Expo apps: the same style of API and events, moving and stationary detection, heartbeat, geofences, and tracking that continues when the app is closed.
 
-MIT-licensed native background location tracking and lifecycle notifications for
-React Native and Expo on iOS and Android. Kotlin/Swift engines own tracking,
-bounded SQLite storage and notification delivery without a running React listener.
+Package: `@hasangokce/react-native-locoray` (`packages/open-location`)
+Documentation: https://hasangokce.github.io/react-native-locoray/
 
-**Status:** experimental alpha. Android APK and iOS simulator Release
-host builds are available from source; physical-device background/battery acceptance
-checks remain outstanding. iPhone distribution requires your Apple signing account.
+## Status
 
-## v1 is in progress
+Beta, in development. Version 1 is **not on npm yet**, and **nothing has been verified on a physical device**. The TypeScript core is tested with a fake engine under Node. Behavior that depends on the OS is marked "unverified" in the code and the docs. Expo SDK 59 or later is required.
 
-Locoray v1 is being rebuilt on top of Expo SDK 59's new location API as an open-source
-replacement for Transistorsoft's `react-native-background-geolocation`: the same style
-of API and events, moving/stationary detection, heartbeat, geofences, and tracking that
-resumes after the app is closed. **v1 will require Expo SDK 59 or later.** It is a
-design today, not a release, and nothing in it has been verified on devices yet.
+The older alpha (`0.1.0-alpha.x`, own Kotlin and Swift engines) is still on npm under the `alpha` tag. Its source is in git history; the last commit before v1 is `e3ad55e`. It will be deprecated when v1 ships.
 
-- [Documentation site](https://hasangokce.github.io/react-native-locoray/): every event, method and config option, with a page each
-- [How it works](site/guide/how-it-works.md): components, states and what wakes a closed app, in diagrams
-- [Events](site/events/index.md) · [Config](site/reference/config.md) · [Migrating from Transistorsoft](site/guide/migrating-from-transistorsoft.md) · [Roadmap](site/guide/roadmap.md)
+## Where to read
 
-The site's sources live in `site/`. Run it locally with `bun run docs:dev`.
-
-Everything below describes the published `0.1.0-alpha` packages.
-
-## Install on your phone
-
-[Download Android demo APK](https://github.com/HasanGokce/react-native-locoray/releases/download/v0.1.0-alpha.0/locoray-demo.apk) · [Installation guide](docs/INSTALL.md)
-
-The standalone demo needs no development server. iPhone installs need Apple signing;
-see the [demo source and instructions](examples/demo/README.md).
-
-## Package
-
-The public npm package is **@hasangokce/react-native-locoray**, distributed on the `alpha` channel:
-
-```sh
-bun add @hasangokce/react-native-locoray@alpha
-```
-
-Requires an Expo development build or bare React Native with Expo Modules. Expo Go
-does not include this module. Development target: Expo 58 / React Native 0.88.
-
-- Native lifecycle alerts: configured, permission requests/results, starting, started,
-  stopped, blocked and errors.
-- Android foreground-service notification with a native Stop action.
-- iOS Core Location engine with local notifications and foreground presentation.
-- Bounded app-private SQLite location queue and lifecycle history.
-- Typed TypeScript API, runtime state validation and an idempotent Expo config plugin.
-
-Read the [package setup and API](packages/open-location/README.md),
-[behavior contracts](docs/CONTRACT.md), [device acceptance checks](docs/DEVICE-TESTS.md),
-[roadmap](docs/ROADMAP.md) and [test-first workflow](docs/TDD.md).
-
-OS permissions, notification settings and process termination affect delivery.
-Locoray does not promise to bypass force-stop/force-quit or upload your location.
+- [Documentation site](https://hasangokce.github.io/react-native-locoray/): every method, event and config option, one page each. Sources are in `site/`; run `bun run docs:dev`.
+- [Package README](packages/open-location/README.md): install and minimal use
+- [How it works](site/guide/how-it-works.md) and [Roadmap](site/guide/roadmap.md)
+- [Device test results so far](docs/PROOF-RESULTS.md) and the [device checklist](docs/DEVICE-TESTS.md)
+- [Test-first workflow](docs/TDD.md) and [releasing](docs/RELEASING.md)
+- `examples/proof`: the Expo app used to test Expo's own location API on devices
 
 ## Development
 
-Use Bun **1.3.14** (pinned in packageManager and CI) with Node.js 22+ for the native
-Expo/React Native tooling and Node test runner. Install once at the workspace root;
-`bun.lock` is the shared reproducible dependency lockfile.
+Use Bun **1.3.14** (pinned in `packageManager` and CI) and Node.js 22 or later. Install once at the root; `bun.lock` is the only lockfile.
 
 ```sh
 bun install --frozen-lockfile
 bun run test
 bun run pack:check
+bun run docs:build
 ```
 
-Package sources live under `packages/open-location/`; `OpenLocation` remains the
-internal native module identifier. The separate upstream reference checkout is ignored
-by Git and npm; Locoray does not depend on the Transistorsoft engine.
-
-See [release instructions](docs/RELEASING.md) for npm publishing.
+License: MIT.
