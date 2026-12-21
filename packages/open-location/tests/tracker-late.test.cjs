@@ -169,3 +169,18 @@ test('any mix of batches, requested positions and restarts gives the length of t
     assert.equal(Math.abs(await app.locoray.getOdometer() - metres) < 0.01, true, `run ${run}`);
   }
 });
+
+test('a batch from before changePace(false) completes the path but does not undo the call', async () => {
+  const app = await tracking();
+  const start = app.engine.now();
+  app.engine.advance(50 * SECOND);
+  // The last fix, at 0 m, is young enough to be the place of the stop.
+  await app.locoray.changePace(false);
+  await deliver(app, [at(app, start, 20, 400), at(app, start, 40, 800)]);
+  assert.equal((await app.locoray.getState()).isMoving, false);
+  assert.deepEqual(app.names(), ['location', 'motionchange', 'location', 'location']);
+  await assertOdometer(app, 800);
+  await app.go(900);
+  assert.equal((await app.locoray.getState()).isMoving, true, 'a fix from after the call counts');
+  await assertOdometer(app, 900);
+});

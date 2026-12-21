@@ -522,3 +522,110 @@ test('an app handler that throws is logged and does not stop tracking', async ()
   await app.go(200);
   assert.equal(app.rows().length, 3);
 });
+
+test('a stream that dies on every error is never dead for longer than a minute', async () => {
+  const app = await tracking({ platform: 'ios' });
+  const { startPositions } = app.engine;
+  let alive = true;
+  app.engine.startPositions = (request) => { alive = true; return startPositions(request); };
+  app.engine.isDeliveringPositions = async () => alive;
+  await app.locoray.ready({});
+  let dead = 0;
+  for (let second = 1; second <= 600; second += 1) {
+    app.engine.advance(SECOND);
+    if (second % 200 === 10) {
+      alive = false;
+      await app.engine.emit({ type: 'error', source: 'position', message: 'ended' });
+    }
+    if (alive) await app.engine.emit({ type: 'position', position: app.fix(second * 20) });
+    else dead += 1;
+    if (app.device.wakeAt <= app.engine.now()) await app.engine.fireWake();
+  }
+  assert.equal(dead <= 60, true, `${dead} s`);
+});
+
+test('late exits of regions that were replaced do not stop the region from following on iOS', async () => {
+  const drive = async (lateExits) => {
+    const app = await tracking({ platform: 'ios' });
+    const seen = [app.device.regions.internal[0].identifier];
+    let furthest = 0;
+    for (let second = 1; second <= 300; second += 1) {
+      await app.go(second * 30);
+      const { identifier } = app.device.regions.internal[0];
+      if (seen.at(-1) !== identifier) {
+        if (lateExits) await cross(app.engine, seen.at(-1), false, 'internal');
+        seen.push(identifier);
+      }
+      const [region] = app.device.regions.internal;
+      furthest = Math.max(furthest, second * 30 - app.east({ coords: region }));
+    }
+    return { furthest, registrations: app.called('setRegions').length };
+  };
+  assert.deepEqual(await drive(true), await drive(false));
+});
+
+test('the region follows a new fix although an exit without one put it on hold', async () => {
+  const app = await tracking({ platform: 'ios' });
+  app.engine.advance(2 * MINUTE);
+  await cross(app.engine, app.device.regions.internal[0].identifier, false, 'internal');
+  await app.go(300);
+  assert.equal(app.device.regions.internal[0].longitude, app.fix(300).coords.longitude);
+});
+
+test('unknown exits while driving do not stop the region from following', async () => {
+  const app = await tracking({ platform: 'ios' });
+  for (let second = 1; second <= 60; second += 1) {
+    await app.go(second * 30);
+    if (second % 5 === 0) await cross(app.engine, `unknown-${second}`, false, 'internal');
+    assert.equal(second * 30 - app.east({ coords: app.device.regions.internal[0] }) < 200, true, `${second} s`);
+  }
+});
+
+test('a registration that keeps failing is tried after 1, 5 and then every 15 minutes', async () => {
+  const app = await parked({ config: { heartbeatInterval: 86_400 } });
+  const { startSession } = app.engine;
+  app.engine.startSession = async (options) => { app.engine.calls.push({ name: 'startSession', args: [app.engine.now()] }); throw new Error('refused'); };
+  const start = app.engine.now();
+  await app.locoray.setConfig({ notification: { title: 'new', text: 'text' } });
+  const attempts = () => app.called('startSession').map((call) => (call.args[0] - start) / MINUTE);
+  for (let i = 0; i < 4; i += 1) await app.engine.fireWake();
+  assert.deepEqual(attempts(), [0, 1, 6, 21, 36]);
+  // A new process does not begin again.
+  const later = open(app.device);
+  later.engine.startSession = async () => { throw new Error('refused'); };
+  await later.engine.emit({ type: 'wake' });
+  assert.equal(later.device.wakeAt, start + 51 * MINUTE);
+  // A call by the app does.
+  await later.locoray.setConfig({ notification: { title: 'newer', text: 'text' } });
+  assert.equal(later.device.wakeAt, later.engine.now() + MINUTE);
+  // So does a success.
+  later.engine.startSession = startSession;
+  await later.engine.fireWake();
+  assert.equal(app.device.session.notification.title, 'newer');
+  later.engine.startSession = async () => { throw new Error('refused'); };
+  await later.locoray.start();
+  assert.equal(later.device.wakeAt, later.engine.now() + MINUTE);
+});
+
+test('a region that cannot be registered is not tried with every fix', async () => {
+  const app = await tracking({ platform: 'ios' });
+  let tries = 0;
+  app.engine.setRegions = async () => { tries += 1; throw new Error('refused'); };
+  for (let second = 1; second <= 300; second += 1) await app.go(second * 30);
+  assert.equal(tries, 2);
+});
+
+test('one event makes one position request, and the heartbeat then uses the last fix', async () => {
+  for (const identifier of ['own', 'unknown']) {
+    const app = await parked({ platform: 'ios' });
+    const [region] = app.device.regions.internal;
+    app.engine.advance(20 * MINUTE);
+    await cross(app.engine, identifier === 'own' ? region.identifier : identifier, false, 'internal');
+    assert.equal(app.called('getPosition').length, 1, identifier);
+    if (identifier === 'unknown') assert.deepEqual(app.names(), ['location', 'heartbeat']);
+    await app.engine.fireWake();
+    app.engine.advance(20 * MINUTE);
+    await app.engine.emit({ type: 'wake' });
+    assert.equal(app.called('getPosition').length > 1, true, 'the next event may ask again');
+  }
+});

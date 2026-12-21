@@ -3,6 +3,9 @@ const assert = require('node:assert/strict');
 const Module = require('node:module');
 const path = require('node:path');
 
+const { createFakeDevice, createFakeEngine } = require('../build/src/testing/fake-engine.js');
+const { createLocoray } = require('../build/src/tracker.js');
+
 const build = path.dirname(require.resolve('expo-location'));
 const backgroundBuild = path.dirname(require.resolve('expo-background-task'));
 const enums = {
@@ -226,6 +229,54 @@ test('iOS restarts a delivery of an earlier process that reported an error in th
   await world.engine.startPositions(moving);
   await world.engine.startPositions(moving);
   assert.deepEqual(world.calls, [['positions.stop'], ['positions.start', 'default']]);
+});
+
+test('iOS does not count a delivery that reported an error as running, until it is started again', async () => {
+  const earlier = load('ios');
+  await earlier.engine.startPositions(moving);
+  const world = load('ios', earlier);
+  assert.equal(await world.engine.isDeliveringPositions(), true, 'also when an earlier process started it');
+  await world.run('LocorayPosition', null, { message: 'ended' });
+  assert.equal(await world.engine.isDeliveringPositions(), false);
+  await world.engine.stopPositions();
+  assert.equal(await world.engine.isDeliveringPositions(), false);
+  await world.engine.startPositions(moving);
+  assert.equal(await world.engine.isDeliveringPositions(), true);
+
+  const android = load('android');
+  await android.engine.startPositions(moving);
+  await android.run('LocorayPosition', null, { message: 'no signal' });
+  assert.equal(await android.engine.isDeliveringPositions(), true, 'Android goes on by itself');
+});
+
+test('iOS: one error soon after a relaunch and ready() restarts the delivery within a minute', async () => {
+  const device = createFakeDevice();
+  /** The core on the Expo engine, with a store and a clock the test controls. */
+  const launch = async (earlier) => {
+    const world = load('ios', earlier);
+    const fake = createFakeEngine({ platform: 'ios', device });
+    let wake;
+    const locoray = createLocoray({
+      ...world.engine, store: fake.store, now: () => device.now,
+      setWake: async (at) => { device.wakeAt = at; },
+      setEventHandler: (handler) => { wake = () => handler({ type: 'wake' }); world.engine.setEventHandler(handler); },
+    });
+    await locoray.ready({});
+    return { world, locoray, wake: () => wake() };
+  };
+  const first = await launch();
+  await first.locoray.start();
+  const { world, wake } = await launch(first.world);
+  const starts = () => world.calls.filter(([name]) => name === 'positions.start').length;
+  assert.equal(starts(), 0);
+  device.now += 10_000;
+  await world.run('LocorayPosition', null, { message: 'ended' });
+  if (starts() === 0) {
+    assert.equal(device.wakeAt <= device.now + 60_000, true);
+    device.now = device.wakeAt;
+    await wake();
+  }
+  assert.equal(starts(), 1);
 });
 
 test('iOS starts a delivery that is no longer registered', async () => {

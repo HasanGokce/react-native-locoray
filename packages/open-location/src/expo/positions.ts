@@ -64,7 +64,10 @@ export function createDelivery(platform: Engine['platform'], emit: Emit): Delive
   return {
     startPositions: (request) => inOrder(() => start(request)),
     stopPositions: () => inOrder(stop),
-    isDeliveringPositions: () => inOrder(async () => watcher !== undefined || await updates.hasStarted()),
+    // On iOS every error ends Expo's updates while the task stays registered (read in its
+    // source, unverified). On Android they go on.
+    isDeliveringPositions: () => inOrder(async () => watcher !== undefined
+      || (!(platform === 'ios' && broken) && await updates.hasStarted())),
     failed: () => { broken = true; },
   };
 }

@@ -1,5 +1,5 @@
 import { createDelivery, type Delivery } from './delivery.js';
-import type { Engine, EngineEvent, EnginePosition } from './engine.js';
+import type { Engine, EngineEvent, EnginePosition, Region } from './engine.js';
 import { crossGeofence } from './geofences.js';
 import { isHeartbeatDue, scheduleHeartbeat } from './heartbeat.js';
 import { createLocation, createLocationQueue, type LocationQueue } from './location-queue.js';
@@ -24,6 +24,8 @@ const EVENT_POSITION_TIMEOUT_MS = 10 * SECOND_MS;
 const HEARTBEAT_FIX_MS = 10 * SECOND_MS;
 /** How often delivery is restarted when it reports errors but is still registered. */
 const DELIVERY_RESTART_MS = 15 * 60 * SECOND_MS;
+
+const REMEMBERED_REGIONS = 20;
 
 const LOG_LEVELS: readonly LogLevel[] = ['off', 'error', 'info', 'verbose'];
 const NO_ACTIVITY: Activity = { type: 'unknown', confidence: 0 };
@@ -63,6 +65,10 @@ export class TrackerCore {
   private registerAgain = false;
   /** `stop()` was called while the state could not be read: turn off once it can. */
   private stopRequested = false;
+  /** The internal regions this process has seen registered; all but the last were replaced. */
+  private ownRegions: (string | null)[] = [];
+  /** A position was requested in this step. Another could exceed the time of an OS job. */
+  private hasRequestedPosition = false;
   private tail: Promise<unknown> = Promise.resolve();
 
   constructor(readonly engine: Engine) {
@@ -80,6 +86,7 @@ export class TrackerCore {
    */
   step<T>(task: (isColdStart: boolean) => Promise<T>, intent?: 'start' | 'stop'): Promise<T> {
     const run = this.tail.then(async () => {
+      this.hasRequestedPosition = false;
       if (intent === 'start') this.stopRequested = false;
       let isColdStart: boolean;
       try {
@@ -218,6 +225,7 @@ export class TrackerCore {
       return true;
     }
     this.state = this.saved;
+    this.rememberOwnRegion();
     await this.resume();
     return true;
   }
@@ -290,8 +298,16 @@ export class TrackerCore {
     const wanted = wantedRegistrations(current, engine.platform, engine.now(), () => engine.createUuid());
     const { registrations, errors } = await applyRegistrations(engine, current.registered, wanted, force);
     if (registrations !== current.registered) this.update({ registered: registrations });
+    this.rememberOwnRegion();
     for (const [key, error] of errors) this.fail(`the ${key} registration failed`, error);
     return errors;
+  }
+
+  private rememberOwnRegion(): void {
+    const { internal } = this.current.registered.known;
+    if (internal === 'unknown') return;
+    const identifier = internal?.identifier ?? null;
+    if (identifier !== this.ownRegions.at(-1)) this.ownRegions = [...this.ownRegions, identifier].slice(-REMEMBERED_REGIONS);
   }
 
   /** For `ready()`: the next reconcile registers everything, whatever is known. */
@@ -391,11 +407,16 @@ export class TrackerCore {
 
   // --- Positions ------------------------------------------------------------------------
 
-  /** The last fix if it is young enough, else a new one, else the last fix after all. */
+  /**
+   * The last fix if it is young enough, else a new one, else the last fix after all. Only
+   * the first call in a step can ask for a new one.
+   */
   async findPosition(maximumAgeMs: number, timeoutMs: number): Promise<EnginePosition | null> {
     const last = this.current.tracking?.lastFix ?? null;
     const requestedAt = this.engine.now();
     if (last !== null && Math.abs(requestedAt - last.timestamp) < maximumAgeMs) return last;
+    if (this.hasRequestedPosition) return last;
+    this.hasRequestedPosition = true;
     try {
       const position = await this.engine.getPosition({
         accuracy: this.current.config.desiredAccuracy, timeoutMs, maximumAgeMs: 0,
@@ -628,7 +649,8 @@ export class TrackerCore {
   private async onOwnRegionExit(identifier: string): Promise<void> {
     const tracking = this.active;
     const { internal } = this.current.registered.known;
-    if (tracking === null) return;
+    // Late news of a region that has a successor says nothing about that one.
+    if (tracking === null || this.ownRegions.slice(0, -1).includes(identifier)) return;
     if (internal === null || internal === 'unknown' || internal.identifier !== identifier) {
       await this.onForeignRegionExit();
       return;
@@ -643,14 +665,14 @@ export class TrackerCore {
         if (position !== null) await this.onPosition(position, 'requested');
       }
     } finally {
-      if (this.engine.platform === 'ios') this.renewOwnRegion(tracking.lastFix);
+      if (this.engine.platform === 'ios') this.renewOwnRegion(tracking.lastFix, internal);
     }
   }
 
   /**
-   * Either late news of a region that was replaced, or the process was killed between
-   * registering this one and saving that. In the second case the OS has nothing left to
-   * report, so the region is registered again: at once, and then at most once a minute.
+   * Probably the process was killed between registering this region and saving that. The OS
+   * has nothing left to report then, so the region is registered again: at once, and then
+   * at most once a minute in the same place.
    * The exit alone proves no movement; a position can.
    */
   private async onForeignRegionExit(): Promise<void> {
@@ -663,11 +685,11 @@ export class TrackerCore {
    * iOS needs a new region after an exit. Without a new fix it would be the one the device
    * just left, and its exit could be reported again at once, so that waits a minute.
    */
-  private renewOwnRegion(fixBefore: EnginePosition | null): void {
+  private renewOwnRegion(fixBefore: EnginePosition | null, exited: Region): void {
     const { registered, tracking } = this.current;
     const hasNewFix = tracking !== null && tracking.lastFix !== fixBefore;
     this.update({
-      registered: hasNewFix ? setKnown(registered, 'internal', null) : hold(registered, 'internal', this.engine.now()),
+      registered: hasNewFix ? setKnown(registered, 'internal', null) : hold(registered, 'internal', this.engine.now(), exited),
     });
   }
 
