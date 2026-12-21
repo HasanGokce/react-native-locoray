@@ -68,6 +68,18 @@ export const isOff = ({ known }: Registrations, key: RegistrationKey) => same(kn
 const isHeld = (until: number | undefined, now: number) =>
   until !== undefined && now < until && until - now <= RETRY_MS;
 
+/** Whether an unknown registration was tried again within the last `period`. */
+export function wasRetriedWithin({ holdUntil }: Registrations, key: RegistrationKey, now: number, period: number): boolean {
+  const until = holdUntil[key];
+  return until !== undefined && now - (until - RETRY_MS) < period && until - now <= RETRY_MS;
+}
+
+/** The end of the first hold on something the OS should have. */
+function nextRetry({ known, holdUntil }: Registrations, wanted: Registered): number | null {
+  return nextWake(...registrationKeys.map((key) => (
+    key !== 'wake' && known[key] === 'unknown' && !same(wanted[key], nothingRegistered[key]) ? holdUntil[key] ?? null : null)));
+}
+
 /** Keeps a wake that is already set within the next `delay`, otherwise sets one that far ahead. */
 const wakeWithin = (known: number | null | 'unknown', now: number, delay: number) =>
   (typeof known === 'number' && known > now && known <= now + delay ? known : now + delay);
@@ -147,12 +159,15 @@ function register(engine: Engine, key: RegistrationKey, wanted: Registered): Pro
  * limit, for calls the app made itself.
  */
 export async function applyRegistrations(
-  engine: Engine, current: Registrations, wanted: Registered, force: boolean,
+  engine: Engine, current: Registrations, target: Registered, force: boolean,
 ): Promise<{ registrations: Registrations; errors: Map<RegistrationKey, unknown> }> {
   const errors = new Map<RegistrationKey, unknown>();
   let registrations = current;
+  let wanted = target;
   const order = wanted.session === null ? [...registrationKeys].reverse() : registrationKeys;
   for (const key of order) {
+    // The wake comes last, when it is known what has to be tried again.
+    if (key === 'wake') wanted = { ...target, wake: nextWake(target.wake, nextRetry(registrations, target)) };
     const known = registrations.known[key];
     if (same(known, wanted[key])) continue;
     if (known === 'unknown' && !force) {

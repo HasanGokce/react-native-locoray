@@ -248,6 +248,36 @@ test('a wrong future timestamp does not block tracking', () => {
   assert.deepEqual(still.steps.map((s) => s.change), [null, null, false]);
 });
 
+test('after a wrong future timestamp a still device settles again and keeps its baseline', () => {
+  const wrong = markRecorded(moving(fix(1000, 0)), fix(1000 * HOUR, 40));
+  const { steps, state } = feed(wrong, Array.from({ length: 10 }, (_, i) => fix(MINUTE + i * SECOND, 40)));
+  assert.equal(steps.some((s) => s.record), false);
+  assert.equal(new Set(steps.map((s) => s.state)).size, 1, 'nothing more to save');
+  assert.equal(onPosition(state, fix(2 * MINUTE, 80), android).record, false);
+  assert.equal(onPosition(state, fix(2 * MINUTE, 91), android).record, true);
+});
+
+test('a late fix is recorded in its place and changes nothing else', () => {
+  const base = freeze(markRecorded(moving(fix(1000, 0)), fix(MINUTE, 1000)));
+  const step = onPosition(base, fix(30 * SECOND, 400, { north: 300 }), android);
+  assert.deepEqual(outcome(step), { record: true, change: null });
+  assert.equal(Math.round(step.late.detour), Math.round(500 + Math.hypot(600, 300) - 1000));
+  assert.equal(Math.round(step.late.remaining), Math.round(Math.hypot(600, 300)));
+  assert.equal(lastRecorded(step.state).timestamp, T0 + MINUTE);
+  for (const key of ['isMoving', 'movedAt', 'anchor', 'seen', 'fixAt']) {
+    assert.deepEqual(step.state[key], base[key], key);
+  }
+  for (const [ms, east] of [[30 * SECOND, 400], [20 * SECOND, 5000]]) {
+    assert.equal(onPosition(step.state, fix(ms, east), android).state, step.state);
+  }
+});
+
+test('a requested fix never fills a gap, and the baseline never moves back', () => {
+  const base = freeze(moving(fix(1000, 0), fix(MINUTE, 1000)));
+  assert.equal(onPosition(base, fix(30 * SECOND, 500), android, 'requested').state, base);
+  assert.equal(markRecorded(base, fix(30 * SECOND, 500)), base);
+});
+
 test('a wrong future clock does not keep it moving for ever', () => {
   const wrong = setPace(moving(fix(1000, 0)), true, T0 + 1000 * HOUR, null).state;
   const corrected = onTick(wrong, T0 + MINUTE, android);

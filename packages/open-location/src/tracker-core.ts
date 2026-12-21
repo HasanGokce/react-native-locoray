@@ -5,23 +5,25 @@ import { isHeartbeatDue, scheduleHeartbeat } from './heartbeat.js';
 import { createLocation, createLocationQueue, type LocationQueue } from './location-queue.js';
 import {
   lastRecorded, markRecorded, onActivity, onPosition, onRegionExit, onTick, startMotion,
-  type MotionSettings, type MotionState,
+  type FixSource, type MotionSettings, type MotionState,
 } from './motion.js';
 import { advanceOdometer } from './odometer.js';
 import { isWorthSaving, parseState, type PersistedState, type Tracking } from './persisted-state.js';
 import { isFreshEnough } from './tracker-position.js';
 import {
   allOff, allUnknown, applyRegistrations, hold, isOff, nothingRegistered, setKnown, wantedRegistrations,
-  type RegistrationKey,
+  wasRetriedWithin, type RegistrationKey,
 } from './tracker-registrations.js';
 import { LocorayError, type Activity, type Location, type LocationEvent, type LogLevel, type ProviderState } from './types.js';
 
 const SECOND_MS = 1000;
 /** A last fix this young stands for the current position in a motion change or a crossing. */
 const RECENT_FIX_MS = 60 * SECOND_MS;
+/** Expo ends an Android background job after 15 s (read in its source, unverified). */
 const EVENT_POSITION_TIMEOUT_MS = 10 * SECOND_MS;
 const HEARTBEAT_FIX_MS = 10 * SECOND_MS;
-const HEARTBEAT_POSITION_TIMEOUT_MS = 20 * SECOND_MS;
+/** How often delivery is restarted when it reports errors but is still registered. */
+const DELIVERY_RESTART_MS = 15 * 60 * SECOND_MS;
 
 const LOG_LEVELS: readonly LogLevel[] = ['off', 'error', 'info', 'verbose'];
 const NO_ACTIVITY: Activity = { type: 'unknown', confidence: 0 };
@@ -34,7 +36,7 @@ export const hasPermission = ({ authorization }: ProviderState) =>
 const isBlocking = (provider: ProviderState) => !provider.enabled || !hasPermission(provider);
 
 /** The newer fix. One from the future was made with a wrong clock and does not count. */
-function newerFix(last: EnginePosition | null, next: EnginePosition, now: number): EnginePosition {
+export function newerFix(last: EnginePosition | null, next: EnginePosition, now: number): EnginePosition {
   if (last === null || next.timestamp > last.timestamp) return next;
   return last.timestamp > now + RECENT_FIX_MS ? next : last;
 }
@@ -59,6 +61,8 @@ export class TrackerCore {
   /** Registrations while there is no state: leftovers of a state that cannot be read. */
   private orphans = allOff();
   private registerAgain = false;
+  /** `stop()` was called while the state could not be read: turn off once it can. */
+  private stopRequested = false;
   private tail: Promise<unknown> = Promise.resolve();
 
   constructor(readonly engine: Engine) {
@@ -71,10 +75,20 @@ export class TrackerCore {
   /**
    * Runs one command or event after all earlier ones. App code is never awaited in here: a
    * handler that calls a Locoray method would wait for itself.
+   *
+   * `intent` matters only while the state cannot be read: `stop` still stops the OS.
    */
-  step<T>(task: (isColdStart: boolean) => Promise<T>): Promise<T> {
+  step<T>(task: (isColdStart: boolean) => Promise<T>, intent?: 'start' | 'stop'): Promise<T> {
     const run = this.tail.then(async () => {
-      const isColdStart = await this.load();
+      if (intent === 'start') this.stopRequested = false;
+      let isColdStart: boolean;
+      try {
+        isColdStart = await this.load();
+      } catch (error) {
+        if (intent === 'stop') await this.stopUnread();
+        else if (this.stopRequested) await this.stopOrphans(false);
+        throw error;
+      }
       try {
         return await task(isColdStart);
       } finally {
@@ -180,6 +194,15 @@ export class TrackerCore {
 
   // --- Cold start -----------------------------------------------------------------------
 
+  /** Stops everything although nobody knows what is registered, and remembers the wish. */
+  private async stopUnread(): Promise<void> {
+    this.stopRequested = true;
+    // Whatever the state will say about registrations is no longer true.
+    this.registerAgain = true;
+    this.orphans = allUnknown();
+    await this.stopOrphans(true);
+  }
+
   /** Returns true for the first step of this JavaScript context that could read the state. */
   private async load(): Promise<boolean> {
     if (this.loaded) return false;
@@ -203,6 +226,10 @@ export class TrackerCore {
   private async resume(): Promise<void> {
     const { config, tracking, registered } = this.current;
     if (tracking === null) return;
+    if (this.stopRequested) {
+      await this.turnOff();
+      return;
+    }
     if (config.stopOnTerminate) {
       this.log('info', 'the app was closed and stopOnTerminate is on: tracking stops');
       await this.turnOff();
@@ -295,6 +322,7 @@ export class TrackerCore {
 
   /** Returns the error of a failed state write; tracking is off in any case. */
   async turnOff(): Promise<unknown> {
+    this.registerAgain = false;
     // Unknown, so that every OS stop is attempted.
     this.update({ tracking: null, registered: allUnknown() });
     let failure: unknown = null;
@@ -356,7 +384,8 @@ export class TrackerCore {
     }
     const cause = position ?? await this.findPosition(RECENT_FIX_MS, EVENT_POSITION_TIMEOUT_MS);
     // No baseline: how far the device went while blocked is unknown.
-    await this.switchMotion({ ...tracking, blocked: false, motion: this.withFix(motion, cause) }, cause, this.current.odometer);
+    const source = position === null ? 'requested' : 'stream';
+    await this.switchMotion({ ...tracking, blocked: false, motion: this.withFix(motion, cause, source) }, cause, this.current.odometer);
     return position !== null;
   }
 
@@ -388,13 +417,14 @@ export class TrackerCore {
       ? advanceOdometer(odometer, from, position.coords) : odometer;
   }
 
+  /** `ahead`: how much of the odometer was travelled after this position, for a late one. */
   private async record(
     tracking: Tracking, position: EnginePosition, odometer: number, event: LocationEvent | null,
-    emit: (location: Location) => void,
+    emit: (location: Location) => void, ahead = 0,
   ): Promise<void> {
     const location = createLocation({
       uuid: this.engine.createUuid(), position, isMoving: tracking.motion.isMoving,
-      activity: tracking.activity, odometer, event,
+      activity: tracking.activity, odometer: Math.max(0, odometer - ahead), event,
     });
     const lastFix = newerFix(tracking.lastFix, position, this.engine.now());
     await this.store(location, { odometer, tracking: { ...tracking, lastFix } }, () => { emit(location); });
@@ -427,28 +457,30 @@ export class TrackerCore {
   }
 
   /** Lets a new moving state know the position it was recorded with. */
-  private withFix(motion: MotionState, position: EnginePosition | null): MotionState {
+  private withFix(motion: MotionState, position: EnginePosition | null, source: FixSource): MotionState {
     if (position === null) return motion;
-    const step = onPosition(motion, position, this.motionSettings);
+    const step = onPosition(motion, position, this.motionSettings, source);
     return step.change === null ? step.state : motion;
   }
 
   private async startMoving(motion: MotionState): Promise<void> {
     const position = await this.findPosition(RECENT_FIX_MS, EVENT_POSITION_TIMEOUT_MS);
-    await this.changeMotion(this.withFix(motion, position), position);
+    await this.changeMotion(this.withFix(motion, position, 'requested'), position);
   }
 
-  private async onPosition(position: EnginePosition): Promise<void> {
+  private async onPosition(position: EnginePosition, source: FixSource): Promise<void> {
     const tracking = this.active;
     if (tracking === null) return;
-    const step = onPosition(tracking.motion, position, this.motionSettings);
+    const step = onPosition(tracking.motion, position, this.motionSettings, source);
     const next = { ...tracking, motion: step.state };
-    if (step.change !== null || tracking.changePending) {
+    const emit = (location: Location) => { this.delivery.emit('location', location); };
+    if (step.late !== undefined) {
+      const { detour, remaining } = step.late;
+      await this.record(next, position, this.current.odometer + detour, null, emit, remaining);
+    } else if (step.change !== null || tracking.changePending) {
       await this.switchMotion(next, position, this.travelled(tracking.motion, position));
     } else if (step.record) {
-      await this.record(next, position, this.travelled(tracking.motion, position), null, (location) => {
-        this.delivery.emit('location', location);
-      });
+      await this.record(next, position, this.travelled(tracking.motion, position), null, emit);
     } else {
       this.track({ motion: step.state, lastFix: newerFix(tracking.lastFix, position, this.engine.now()) });
     }
@@ -468,7 +500,7 @@ export class TrackerCore {
     const position = await this.findPosition(RECENT_FIX_MS, EVENT_POSITION_TIMEOUT_MS);
     if (position !== null) {
       // The process may have slept through a journey: a new fix decides before the clock does.
-      await this.onPosition(position);
+      await this.onPosition(position, 'requested');
       tracking = this.active;
       if (tracking === null) return;
       step = onTick(tracking.motion, this.engine.now(), this.motionSettings);
@@ -482,7 +514,7 @@ export class TrackerCore {
     const { heartbeatInterval } = this.current.config;
     if (tracking === null || tracking.motion.isMoving
       || !isHeartbeatDue(tracking.heartbeat, this.engine.now(), heartbeatInterval)) return;
-    const position = await this.findPosition(HEARTBEAT_FIX_MS, HEARTBEAT_POSITION_TIMEOUT_MS);
+    const position = await this.findPosition(HEARTBEAT_FIX_MS, EVENT_POSITION_TIMEOUT_MS);
     // First, so that no failure below can stop the following heartbeats.
     const heartbeat = scheduleHeartbeat(this.engine.now(), heartbeatInterval);
     this.track({ heartbeat });
@@ -490,9 +522,9 @@ export class TrackerCore {
       this.log('info', 'a heartbeat was skipped: no position');
       return;
     }
-    const step = onPosition(tracking.motion, position, this.motionSettings);
+    const step = onPosition(tracking.motion, position, this.motionSettings, 'requested');
     if (step.change !== null || tracking.changePending) {
-      await this.onPosition(position);
+      await this.onPosition(position, 'requested');
       return;
     }
     const next = { ...tracking, heartbeat, motion: step.state };
@@ -521,7 +553,7 @@ export class TrackerCore {
         }
         if (this.active === null) return this.distrust('positions');
         // Before any deadline: after a long sleep the position tells more than the clock.
-        await this.onPosition(event.position);
+        await this.onPosition(event.position, 'stream');
         return this.checkHeartbeat();
       }
       case 'geofence':
@@ -547,15 +579,21 @@ export class TrackerCore {
         break;
       case 'error':
         this.log('error', `the OS reported a ${event.source} error: ${event.message}`);
-        if (isColdStart || event.source === 'position') await this.checkProvider(null);
-        this.onLost(event.source);
+        // Android may tell only here that location services were switched off (unverified).
+        if (isColdStart || event.source === 'position' || event.source === 'geofence') await this.checkProvider(null);
+        await this.onLost(event.source);
         break;
     }
     await this.checkStop();
     await this.checkHeartbeat();
   }
 
-  private onLost(source: Extract<EngineEvent, { type: 'error' }>['source']): void {
+  private async onLost(source: Extract<EngineEvent, { type: 'error' }>['source']): Promise<void> {
+    // Expo also reports a missing signal as an error. Delivery goes on by itself then, and
+    // restarting it every minute would only cost battery.
+    if (source === 'position' && this.active !== null
+      && wasRetriedWithin(this.current.registered, 'positions', this.engine.now(), DELIVERY_RESTART_MS)
+      && await this.isDelivering()) return;
     const keys: readonly RegistrationKey[] =
       source === 'geofence' ? ['app', 'internal'] : [source === 'position' ? 'positions' : source];
     let { registered } = this.current;
@@ -590,7 +628,11 @@ export class TrackerCore {
   private async onOwnRegionExit(identifier: string): Promise<void> {
     const tracking = this.active;
     const { internal } = this.current.registered.known;
-    if (tracking === null || internal === null || internal === 'unknown' || internal.identifier !== identifier) return;
+    if (tracking === null) return;
+    if (internal === null || internal === 'unknown' || internal.identifier !== identifier) {
+      await this.onForeignRegionExit();
+      return;
+    }
     try {
       const step = onRegionExit(tracking.motion, this.engine.now());
       if (step.change !== null) {
@@ -598,11 +640,23 @@ export class TrackerCore {
       } else {
         this.track({ motion: step.state });
         const position = await this.findPosition(RECENT_FIX_MS, EVENT_POSITION_TIMEOUT_MS);
-        if (position !== null) await this.onPosition(position);
+        if (position !== null) await this.onPosition(position, 'requested');
       }
     } finally {
       if (this.engine.platform === 'ios') this.renewOwnRegion(tracking.lastFix);
     }
+  }
+
+  /**
+   * Either late news of a region that was replaced, or the process was killed between
+   * registering this one and saving that. In the second case the OS has nothing left to
+   * report, so the region is registered again: at once, and then at most once a minute.
+   * The exit alone proves no movement; a position can.
+   */
+  private async onForeignRegionExit(): Promise<void> {
+    this.update({ registered: setKnown(this.current.registered, 'internal', 'unknown') });
+    const position = await this.findPosition(RECENT_FIX_MS, EVENT_POSITION_TIMEOUT_MS);
+    if (position !== null) await this.onPosition(position, 'requested');
   }
 
   /**
@@ -625,7 +679,7 @@ export class TrackerCore {
       return;
     }
     const found = await this.findPosition(RECENT_FIX_MS, EVENT_POSITION_TIMEOUT_MS);
-    if (found !== null && this.active?.changePending) await this.onPosition(found);
+    if (found !== null && this.active?.changePending) await this.onPosition(found, 'requested');
     const tracking = this.active;
     if (tracking === null) return;
     const { latitude, longitude, radius } = geofence;

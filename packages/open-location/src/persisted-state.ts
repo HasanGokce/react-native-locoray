@@ -54,10 +54,13 @@ const orNull = (check: (value: unknown) => boolean) => (value: unknown) => value
 const isPoint = (value: unknown) => isObject(value) && isNumber(value.latitude) && isNumber(value.longitude);
 const isFix = (value: unknown) => isObject(value) && isNumber(value.timestamp) && isPoint(value.coords);
 
+const isRecordedPoint = (value: unknown) => isPoint(value) && isObject(value) && isNumber(value.timestamp);
+
 const isMotion = (value: unknown): value is MotionState => isObject(value)
   && isBoolean(value.isMoving) && isNumber(value.movedAt)
   && orNull(isPoint)(value.anchor) && orNull(isPoint)(value.seen)
-  && orNull(isNumber)(value.fixAt) && orNull(isPoint)(value.recorded);
+  && orNull(isNumber)(value.fixAt) && isNumber(value.streamAt)
+  && Array.isArray(value.trail) && value.trail.every(isRecordedPoint);
 
 const isTracking = (value: unknown): value is Tracking => isObject(value)
   && orNull((id) => typeof id === 'string')(value.bootId)

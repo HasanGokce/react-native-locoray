@@ -5,7 +5,7 @@ import { rescheduleHeartbeat } from './heartbeat.js';
 import { createLocation } from './location-queue.js';
 import { lastRecorded, markRecorded, setPace } from './motion.js';
 import { createState, type PersistedState } from './persisted-state.js';
-import { hasPermission, startTracking, TrackerCore } from './tracker-core.js';
+import { hasPermission, newerFix, startTracking, TrackerCore } from './tracker-core.js';
 import { checkPositionOptions, samplePosition } from './tracker-position.js';
 import { allUnknown } from './tracker-registrations.js';
 import {
@@ -38,8 +38,8 @@ export function createLocoray(engine: Engine): LocorayApi {
   engine.setEventHandler((event) => core.handle(event));
 
   /** A step that needs `ready()` to have been called, by this process or an earlier one. */
-  const step = <T>(task: (state: PersistedState) => Promise<T>): Promise<T> =>
-    core.step(() => task(core.current));
+  const step = <T>(task: (state: PersistedState) => Promise<T>, intent?: 'start' | 'stop'): Promise<T> =>
+    core.step(() => task(core.current), intent);
 
   /** Stores a new config; `settle` at the end of the step brings the OS in line. */
   const applyConfig = async (state: PersistedState, config: ResolvedConfig): Promise<void> => {
@@ -103,7 +103,7 @@ export function createLocoray(engine: Engine): LocorayApi {
       core.update({ registered: { known: { ...known, session: 'unknown' }, holdUntil } });
       await core.reconcile(true);
       return toState(core.current);
-    });
+    }, 'start');
     if (alreadyOn !== null) return alreadyOn;
 
     // Outside the lane: the dialog can stay open for as long as the user likes.
@@ -128,7 +128,7 @@ export function createLocoray(engine: Engine): LocorayApi {
         await core.reconcile(true);
       }
       return toState(core.current);
-    });
+    }, 'stop');
   };
 
   // --- Geofences ------------------------------------------------------------------------
@@ -185,7 +185,14 @@ export function createLocoray(engine: Engine): LocorayApi {
       });
       if (!persist) return location;
       const next = moving === null ? {}
-        : { odometer, tracking: { ...moving, motion: markRecorded(moving.motion, position) } };
+        : {
+          odometer,
+          tracking: {
+            ...moving,
+            lastFix: newerFix(moving.lastFix, position, engine.now()),
+            motion: markRecorded(moving.motion, position),
+          },
+        };
       await core.store(location, next, () => { core.delivery.emit('location', location); });
       return location;
     });

@@ -366,3 +366,12 @@ test('logging respects logLevel and never contains coordinates', async () => {
   const [{ coords }] = loud.rows().slice(-1);
   for (const { message } of loud.engine.logs) assert.equal(message.includes(String(coords.longitude).slice(0, 6)), false);
 });
+
+test('an identifier that is too long for Android is refused and does not spoil the others', async () => {
+  const { locoray, device } = open();
+  await locoray.ready({});
+  await locoray.addGeofence(site);
+  await assert.rejects(locoray.addGeofence({ ...site, identifier: 'x'.repeat(90) }), hasCode('invalid-argument'));
+  await locoray.start();
+  assert.deepEqual(device.regions.app, [site]);
+});

@@ -131,7 +131,14 @@ export function createFakeEngine(
       if (next instanceof Error) throw next;
       return copy(next);
     }),
-    setRegions: (group, regions) => call('setRegions', [group, regions], () => { device.regions[group] = copy(regions); }),
+    setRegions: (group, regions) => call('setRegions', [group, regions], () => {
+      // Expo on Android: task name, a slash and the identifier share 100 characters.
+      const limit = group === 'app' ? 89 : 84;
+      if (engine.platform === 'android' && regions.some(({ identifier }) => identifier.length > limit)) {
+        throw new Error('a region identifier is too long');
+      }
+      device.regions[group] = copy(regions);
+    }),
     startActivity: () => call('startActivity', [], () => {
       device.activity = device.motionGranted;
       return device.motionGranted;
