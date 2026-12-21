@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "build": "bun run --cwd packages/open-location build",
-    "test": "bun run --cwd packages/open-location test && bun run --cwd examples/demo test",
+    "test": "bun run --cwd packages/open-location test && bun run --cwd examples/demo test && bun run --cwd examples/proof test",
     "demo:prebuild": "bun run build && bun run --cwd examples/demo prebuild",
     "pack:check": "bun run --cwd packages/open-location pack:check",
     "docs:dev": "bun run --cwd site dev",
@@ -13,6 +13,7 @@
   "workspaces": [
     "packages/open-location",
     "examples/demo",
-    "site"
+    "site",
+    "examples/proof"
   ]
 }

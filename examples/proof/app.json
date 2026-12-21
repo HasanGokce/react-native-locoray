@@ -1,0 +1,34 @@
+{
+  "expo": {
+    "name": "Locoray Proof",
+    "slug": "locoray-proof",
+    "version": "0.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "bundleIdentifier": "dev.hasangokce.locoray.proof",
+      "infoPlist": { "UIBackgroundModes": ["location"] }
+    },
+    "android": {
+      "package": "dev.hasangokce.locoray.proof",
+      "allowBackup": false
+    },
+    "plugins": [
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "Locoray Proof records positions in the background to test tracking.",
+          "locationWhenInUsePermission": "Locoray Proof records positions to test tracking.",
+          "motionUsagePermission": "Locoray Proof records motion activity to test background wake-ups.",
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true,
+          "isAndroidMotionActivityEnabled": true
+        }
+      ],
+      "expo-sqlite",
+      "expo-sharing",
+      "expo-status-bar"
+    ]
+  }
+}
