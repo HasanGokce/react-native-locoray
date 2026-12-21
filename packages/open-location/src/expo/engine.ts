@@ -7,6 +7,7 @@ import { messageOf } from './async.js';
 import { movingProfile, toPosition } from './mapping.js';
 import { createRequestPermission, getProviderState } from './permissions.js';
 import { createDelivery } from './positions.js';
+import { createSession } from './session.js';
 import { createExpoStore } from './store.js';
 import { ACTIVITY_TASK, REGION_TASKS, defineTasks, type Emit } from './tasks.js';
 import { createUuid } from './uuid.js';
@@ -93,16 +94,7 @@ export function createExpoEngine(): Engine {
       }
     },
 
-    async startSession({ notification, stopOnTerminate }) {
-      if (platform === 'ios') return;
-      await Location.ensureBackgroundSessionStarted({
-        ...(notification && { notificationTitle: notification.title, notificationBody: notification.text }),
-        stopOnTaskRemoved: stopOnTerminate,
-      });
-    },
-    async stopSession() {
-      if (platform === 'android') await Location.stopBackgroundSession();
-    },
+    ...createSession(platform),
 
     setWake: createWake(emit),
 

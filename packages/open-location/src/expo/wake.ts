@@ -1,4 +1,5 @@
 import * as BackgroundTask from 'expo-background-task';
+import * as TaskManager from 'expo-task-manager';
 import { createQueue, messageOf } from './async.js';
 import { WAKE_TASK, type Emit } from './tasks.js';
 
@@ -27,11 +28,15 @@ export function createWake(emit: Emit): (at: number | null) => Promise<void> {
     }, Math.min(delay, LONGEST_TIMER_MS));
   };
 
-  // Registering again would start the interval again and postpone the task for ever, so the
-  // task is touched only when it becomes wanted or unwanted.
+  // The task is touched only when it becomes wanted or unwanted, so that its interval can run
+  // out. One registered by an earlier process needs no new registration: Expo restores saved
+  // tasks when the process starts and schedules them itself. Android then keeps work that is
+  // already queued; iOS submits a new request, so there each process start begins the interval
+  // again and nothing here can prevent that. (Read in Expo's source; unverified on devices.)
   const syncTask = async () => {
-    if (registered === wanted) return;
     try {
+      registered ??= await TaskManager.isTaskRegisteredAsync(WAKE_TASK);
+      if (registered === wanted) return;
       if (!wanted) {
         await BackgroundTask.unregisterTaskAsync(WAKE_TASK);
         registered = false;

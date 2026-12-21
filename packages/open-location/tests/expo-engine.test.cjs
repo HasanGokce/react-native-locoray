@@ -9,6 +9,7 @@ const enums = {
   ...require(path.join(build, 'next/types/Position.types.js')),
   ...require(path.join(build, 'next/types/Permissions.types.js')),
   ...require(path.join(build, 'next/types/Geofencing.types.js')),
+  ...require(path.join(build, 'next/types/BackgroundSession.types.js')),
 };
 const legacyEnums = require(path.join(build, 'Location.types.js'));
 const backgroundEnums = require(path.join(backgroundBuild, 'BackgroundTask.types.js'));
@@ -23,6 +24,7 @@ function load(platform = 'android') {
     foreground: { granted: true, status: 'granted', accuracy: 'full', scope: 'always' },
     background: { granted: true, status: 'granted', accuracy: 'full', scope: 'always' },
     motion: { granted: true }, backgroundStatus: 2, fail: {}, position,
+    wakeTaskRegistered: false, sessionState: 'NOT_RUNNING',
   };
   const call = (name, ...args) => {
     calls.push([name, ...args]);
@@ -53,6 +55,7 @@ function load(platform = 'android') {
         requestBackgroundPermissions: async () => { call('requestBackground'); },
         requestNotificationPermissions: async () => { call('requestNotifications'); },
         ensureBackgroundSessionStarted: async (options) => { call('session.start', options); },
+        getBackgroundSessionStatus: () => ({ state: world.sessionState }),
         stopBackgroundSession: async () => { call('session.stop'); },
         getPosition: async (options) => { call('getPosition', options); return world.position; },
         watchPosition: (options) => {
@@ -70,7 +73,10 @@ function load(platform = 'android') {
       stopMotionActivityUpdatesAsync: async (name) => { call('activity.stop'); world.registered.delete(name); },
       hasStartedMotionActivityUpdatesAsync: async (name) => world.registered.has(name),
     },
-    'expo-task-manager': { defineTask: (name, run) => { world.tasks.set(name, run); } },
+    'expo-task-manager': {
+      defineTask: (name, run) => { world.tasks.set(name, run); },
+      isTaskRegisteredAsync: async () => world.wakeTaskRegistered,
+    },
     'expo-background-task': {
       ...backgroundEnums,
       getStatusAsync: async () => world.backgroundStatus,
@@ -246,6 +252,69 @@ test('the session gets the notification and stopOnTerminate on Android, and noth
   assert.deepEqual(ios.calls, []);
 });
 
+/** Lets promises settle between steps of the mocked clock. */
+async function pass(milliseconds) {
+  for (let elapsed = 0; elapsed < milliseconds; elapsed += 100) {
+    await settle();
+    mock.timers.tick(100);
+  }
+  await settle();
+}
+
+test('a start right after a stop waits until the old service has stopped', async (t) => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  t.after(() => mock.timers.reset());
+  const world = load();
+  const stop = world.engine.stopSession();
+  world.sessionState = 'PENDING';
+  const start = world.engine.startSession({ stopOnTerminate: false });
+  await pass(500);
+  assert.deepEqual(world.calls.map(([name]) => name), ['session.stop']);
+  world.sessionState = 'NOT_RUNNING';
+  await pass(200);
+  await Promise.all([stop, start]);
+  assert.deepEqual(world.calls.map(([name]) => name), ['session.stop', 'session.start']);
+});
+
+test('a service that never settles is started anyway after three seconds, and may reject', async (t) => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  t.after(() => mock.timers.reset());
+  const world = load();
+  world.sessionState = 'PENDING';
+  world.fail['session.start'] = new Error('still stopping');
+  const start = assert.rejects(world.engine.startSession({ stopOnTerminate: false }), /still stopping/);
+  await pass(2800);
+  assert.deepEqual(world.calls, []);
+  await pass(400);
+  await start;
+  await world.engine.stopSession();
+  assert.deepEqual(world.calls.map(([name]) => name), ['session.start', 'session.stop']);
+});
+
+test('a session start does not wait while the app is not active', async () => {
+  const world = load();
+  world.sessionState = 'PENDING';
+  world.modules['react-native'].AppState.currentState = 'background';
+  await world.engine.startSession({ stopOnTerminate: false });
+  assert.equal(world.calls.length, 1);
+});
+
+test('overlapping session calls run in order', async () => {
+  const world = load();
+  let release;
+  world.modules['expo-location/next'].Location.stopBackgroundSession = async () => {
+    world.calls.push(['session.stop']);
+    await new Promise((resolve) => { release = resolve; });
+  };
+  const stop = world.engine.stopSession();
+  const start = world.engine.startSession({ stopOnTerminate: false });
+  await settle();
+  assert.deepEqual(world.calls.map(([name]) => name), ['session.stop']);
+  release();
+  await Promise.all([stop, start]);
+  assert.deepEqual(world.calls.map(([name]) => name), ['session.stop', 'session.start']);
+});
+
 test('activity starts only with permission and stops only when running', async () => {
   const world = load();
   await world.engine.stopActivity();
@@ -282,6 +351,18 @@ test('a wake uses a timer and one background task that repeated calls leave alon
   mock.timers.tick(5000);
   assert.equal(world.events.length, 2);
   assert.deepEqual(world.calls.map(([name]) => name), ['background.register', 'background.unregister']);
+});
+
+test('a wake task registered by an earlier process is left alone, and can still be cancelled', async (t) => {
+  mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 0 });
+  t.after(() => mock.timers.reset());
+  const world = load();
+  world.wakeTaskRegistered = true;
+  await world.engine.setWake(1000);
+  await world.engine.setWake(2000);
+  assert.deepEqual(world.calls, []);
+  await world.engine.setWake(null);
+  assert.deepEqual(world.calls, [['background.unregister']]);
 });
 
 test('a wake beyond the timer limit does not fire early', async (t) => {
