@@ -130,7 +130,7 @@ function onLateFix(state: MotionState, point: RecordedPoint, accuracy: number, d
   const previous = state.trail.filter((other) => other.timestamp < timestamp).at(-1) ?? null;
   const following = state.trail.filter((other) => other.timestamp > timestamp);
   // While stationary only the way to the stop is of interest, not the wandering after it.
-  if (following.length === 0 && !state.isMoving) return unchanged(state);
+  if (following.length === 0 && !state.isMoving && timestamp >= state.movedAt) return unchanged(state);
   if (!passesFilter(previous, point, accuracy, distanceFilter)) return unchanged(state);
   const around = previous === null ? following : [previous, ...following];
   const through = previous === null ? [point, ...following] : [previous, point, ...following];
@@ -169,7 +169,10 @@ export function onPosition(
   const newest = newestFix(stored);
   const corrected = isAheadOfClock(newest, timestamp);
   if (!corrected) {
-    if (source === 'stream' && timestamp <= newest) {
+    // Also one from before `changePace(false)`: it must not undo the call.
+    const isBeforeStop = !stored.isMoving && stored.anchor !== null
+      && timestamp < stored.movedAt && !isAheadOfClock(stored.movedAt, timestamp);
+    if (source === 'stream' && (timestamp <= newest || isBeforeStop)) {
       return onLateFix(stored, recorded, accuracy, settings.distanceFilter);
     }
     if (stored.fixAt !== null && timestamp <= stored.fixAt) return unchanged(stored);

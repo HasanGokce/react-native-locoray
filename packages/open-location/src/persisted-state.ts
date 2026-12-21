@@ -78,7 +78,7 @@ const isGeofences = (value: unknown): value is GeofenceEntry[] => Array.isArray(
     && isNumber(entry.geofence.radius) && orNull(isBoolean)(entry.inside));
 
 const isRegistrations = (value: unknown): value is Registrations => {
-  if (!isObject(value) || !isObject(value.known) || !isObject(value.holdUntil)) return false;
+  if (!isObject(value) || !isObject(value.known) || !isObject(value.attempts)) return false;
   const { known } = value;
   return registrationKeys.every((key) => key in known);
 };
@@ -122,7 +122,7 @@ export function isWorthSaving(saved: PersistedState | null, next: PersistedState
   if (saved.registered !== next.registered
     && registrationKeys.some((key) => key !== 'wake' && (
       saved.registered.known[key] !== next.registered.known[key]
-      || saved.registered.holdUntil[key] !== next.registered.holdUntil[key]))) return true;
+      || saved.registered.attempts[key] !== next.registered.attempts[key]))) return true;
 
   const [before, after] = [saved.tracking, next.tracking];
   if (before === null || after === null) return before !== after;

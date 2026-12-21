@@ -52,7 +52,7 @@ export function createLocoray(engine: Engine): LocorayApi {
       config,
       tracking: tracking === null ? null : { ...tracking, heartbeat },
       // A change by the app is applied now, also when an earlier attempt just failed.
-      registered: { ...state.registered, holdUntil: {} },
+      registered: { ...state.registered, attempts: {} },
     });
     if (previous.maxRecords !== config.maxRecords || previous.maxDaysToPersist !== config.maxDaysToPersist) {
       try {
@@ -99,8 +99,8 @@ export function createLocoray(engine: Engine): LocorayApi {
         return null;
       }
       // The session may have been refused while the app was in the background.
-      const { known, holdUntil } = state.registered;
-      core.update({ registered: { known: { ...known, session: 'unknown' }, holdUntil } });
+      const { known } = state.registered;
+      core.update({ registered: { known: { ...known, session: 'unknown' }, attempts: {} } });
       await core.reconcile(true);
       return toState(core.current);
     }, 'start');

@@ -19,15 +19,26 @@ export interface Registered {
 
 export type RegistrationKey = keyof Registered;
 
+/** The last attempt to renew a registration that was unknown, or that failed. */
+interface Attempt {
+  at: number;
+  /** Failures in a row. */
+  failures: number;
+  tried: Registered[RegistrationKey];
+}
+
 export interface Registrations {
   /** What the OS has now; `unknown` after a failure, an error or an unexpected event. */
   readonly known: Readonly<{ [K in RegistrationKey]: Registered[K] | 'unknown' }>;
-  /** An unknown registration is not tried again before this time. */
-  readonly holdUntil: Readonly<Partial<Record<RegistrationKey, number>>>;
+  /** Limits how often the same registration is tried again. */
+  readonly attempts: Readonly<Partial<Record<RegistrationKey, Attempt>>>;
 }
 
 const MINUTE_MS = 60_000;
 const RETRY_MS = MINUTE_MS;
+/** The wait after no failure, one, two, and any more in a row. */
+const BACKOFF_MS = [RETRY_MS, RETRY_MS, 5 * MINUTE_MS] as const;
+const LONGEST_BACKOFF_MS = 15 * MINUTE_MS;
 const BLOCKED_WAKE_MS = 15 * MINUTE_MS;
 
 /** In the order they are started: Android wants the foreground service first. */
@@ -38,13 +49,13 @@ export const nothingRegistered: Readonly<Registered> = Object.freeze({
   session: null, positions: null, app: [], internal: null, activity: false, wake: null,
 });
 
-export const allOff = (): Registrations => ({ known: nothingRegistered, holdUntil: {} });
+export const allOff = (): Registrations => ({ known: nothingRegistered, attempts: {} });
 
 export const allUnknown = (): Registrations => ({
   known: {
     session: 'unknown', positions: 'unknown', app: 'unknown', internal: 'unknown', activity: 'unknown', wake: 'unknown',
   },
-  holdUntil: {},
+  attempts: {},
 });
 
 export function setKnown<K extends RegistrationKey>(
@@ -54,30 +65,52 @@ export function setKnown<K extends RegistrationKey>(
   return { ...registrations, known: { ...registrations.known, [key]: value } };
 }
 
-/** Marks a registration as unknown and leaves it alone for a while. */
-export function hold(registrations: Registrations, key: RegistrationKey, now: number): Registrations {
-  const { known, holdUntil } = setKnown(registrations, key, 'unknown');
-  return { known, holdUntil: { ...holdUntil, [key]: now + RETRY_MS } };
-}
-
 const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
 
 export const isOff = ({ known }: Registrations, key: RegistrationKey) => same(known[key], nothingRegistered[key]);
 
-/** A hold further ahead than one interval was written before the clock moved back. */
-const isHeld = (until: number | undefined, now: number) =>
-  until !== undefined && now < until && until - now <= RETRY_MS;
+function withAttempt(registrations: Registrations, key: RegistrationKey, attempt: Attempt): Registrations {
+  return { ...registrations, attempts: { ...registrations.attempts, [key]: attempt } };
+}
+
+/** Marks a registration as unknown and does not try the same one again for a while. */
+export function hold<K extends RegistrationKey>(
+  registrations: Registrations, key: K, now: number, tried: Registered[K],
+): Registrations {
+  const failures = registrations.attempts[key]?.failures ?? 0;
+  return withAttempt(setKnown(registrations, key, 'unknown'), key, { at: now, failures, tried });
+}
+
+const holdEnd = ({ at, failures }: Attempt) => at + (BACKOFF_MS[failures] ?? LONGEST_BACKOFF_MS);
+
+/** Locoray's region has a new identifier each time and follows the device. */
+function isSameAttempt(key: RegistrationKey, attempt: Attempt, wanted: Registered): boolean {
+  const { tried, failures } = attempt;
+  const region = wanted.internal;
+  if (key !== 'internal' || region === null) return same(tried, wanted[key]);
+  if (tried === null || typeof tried !== 'object' || !('radius' in tried)) return false;
+  // One the OS refuses would be refused at every other place too.
+  return failures > 0 || (tried.radius === region.radius && distanceBetween(tried, region) < region.radius);
+}
+
+function isHeld(attempt: Attempt | undefined, key: RegistrationKey, wanted: Registered, now: number): boolean {
+  // An attempt in the future was made before the clock moved back.
+  return attempt !== undefined && attempt.at <= now && now < holdEnd(attempt) && isSameAttempt(key, attempt, wanted);
+}
 
 /** Whether an unknown registration was tried again within the last `period`. */
-export function wasRetriedWithin({ holdUntil }: Registrations, key: RegistrationKey, now: number, period: number): boolean {
-  const until = holdUntil[key];
-  return until !== undefined && now - (until - RETRY_MS) < period && until - now <= RETRY_MS;
+export function wasRetriedWithin({ attempts }: Registrations, key: RegistrationKey, now: number, period: number): boolean {
+  const attempt = attempts[key];
+  return attempt !== undefined && attempt.at <= now && now - attempt.at < period;
 }
 
 /** The end of the first hold on something the OS should have. */
-function nextRetry({ known, holdUntil }: Registrations, wanted: Registered): number | null {
-  return nextWake(...registrationKeys.map((key) => (
-    key !== 'wake' && known[key] === 'unknown' && !same(wanted[key], nothingRegistered[key]) ? holdUntil[key] ?? null : null)));
+function nextRetry({ known, attempts }: Registrations, wanted: Registered): number | null {
+  return nextWake(...registrationKeys.map((key) => {
+    const attempt = attempts[key];
+    const isWaiting = key !== 'wake' && known[key] === 'unknown' && !same(wanted[key], nothingRegistered[key]);
+    return isWaiting && attempt !== undefined ? holdEnd(attempt) : null;
+  }));
 }
 
 /** Keeps a wake that is already set within the next `delay`, otherwise sets one that far ahead. */
@@ -156,7 +189,7 @@ function register(engine: Engine, key: RegistrationKey, wanted: Registered): Pro
 
 /**
  * Applies the differences. One failure does not stop the others. `force` ignores the retry
- * limit, for calls the app made itself.
+ * limit and begins it again, for calls the app made itself.
  */
 export async function applyRegistrations(
   engine: Engine, current: Registrations, target: Registered, force: boolean,
@@ -170,17 +203,21 @@ export async function applyRegistrations(
     if (key === 'wake') wanted = { ...target, wake: nextWake(target.wake, nextRetry(registrations, target)) };
     const known = registrations.known[key];
     if (same(known, wanted[key])) continue;
-    if (known === 'unknown' && !force) {
-      if (isHeld(registrations.holdUntil[key], engine.now())) continue;
-      // Also when this succeeds: the OS may accept it and report an error right after.
-      registrations = hold(registrations, key, engine.now());
-    }
+    const attempt = registrations.attempts[key];
+    if (known === 'unknown' && !force && isHeld(attempt, key, wanted, engine.now())) continue;
+    const tried = wanted[key];
+    const failures = attempt?.failures ?? 0;
     try {
       await register(engine, key, wanted);
-      registrations = setKnown(registrations, key, wanted[key]);
+      registrations = setKnown(registrations, key, tried);
+      // Also after a success: the OS may accept it and report an error right after.
+      if (failures > 0 || (known === 'unknown' && !force)) {
+        registrations = withAttempt(registrations, key, { at: engine.now(), failures: 0, tried });
+      }
     } catch (error) {
       errors.set(key, error);
-      registrations = hold(registrations, key, engine.now());
+      registrations = withAttempt(setKnown(registrations, key, 'unknown'), key,
+        { at: engine.now(), failures: force ? 1 : failures + 1, tried });
     }
   }
   return { registrations, errors };
