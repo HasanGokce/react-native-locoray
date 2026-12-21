@@ -23,7 +23,7 @@ subscription.remove();
 | --- | --- | --- |
 | `identifier` | `string` | The geofence's identifier |
 | `action` | `string` | `ENTER` or `EXIT` |
-| `location` | [Location](../reference/location) | Position at the crossing; its `event` is `geofence` |
+| `location` | [Location](../reference/location) | Position at the crossing, up to a minute old, or the last known one when no new position arrives; its `event` is `geofence`. It is stored in the queue, but [`onLocation`](./on-location) does not fire for it. If the device has no position, it is the centre of the geofence with the radius as accuracy |
 
 ## In the background
 
@@ -31,4 +31,6 @@ When the app is closed and no listener exists, this event goes to the [backgroun
 
 ## Platform notes
 
-Geofence events wake a closed app on both platforms. Limits: 20 geofences on iOS (one is used by Locoray itself), 100 on Android.
+Geofence events wake a closed app on both platforms. The OS allows 20 regions on iOS and 100 on Android for the whole app. Locoray itself uses one region on both platforms (on Android while stationary), so your app gets 19 and 99.
+
+A geofence added while the device is already inside it reports `ENTER`. The OS repeats its reports after every registration and relaunch; Locoray remembers the last state and does not pass repeats on to your app. Only a real change fires the event. A geofence with `notifyOnEntry` or `notifyOnExit` set to `false` stays silent for that direction.

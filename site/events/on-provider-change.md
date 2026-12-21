@@ -31,4 +31,4 @@ When the app is closed and no listener exists, this event goes to the [backgroun
 
 ## Platform notes
 
-On Android this also reaches the background task when the app is closed. On iOS it is delivered while the app process is alive, or on its next wake.
+In this build Locoray is not told about the change when it happens, on either platform. It compares the state when the app comes to the foreground, after `requestPermission()`, and each time it is woken, so the event can be late. With the native module, planned for a later version, Android will report the change at once, also when the app is closed.

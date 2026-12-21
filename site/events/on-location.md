@@ -28,3 +28,5 @@ When the app is closed and no listener exists, this event goes to the [backgroun
 ## Platform notes
 
 The record is already in the local queue when this fires.
+
+On Android the system can deliver positions in batches, minutes late. A position from such a batch can arrive after a newer one, so sort by `timestamp` when the order matters.

@@ -4,7 +4,7 @@
 Locoray v1 is not released yet and nothing on this page has been verified on physical devices. Names and defaults can change before `1.0.0-beta.0`.
 :::
 
-Fires when: Tracking was turned on or off, by `start()`, `stop()` or the Android notification.
+Fires when: Tracking was turned on or off, by `start()` or `stop()`, or because the app was closed with [`stopOnTerminate`](../reference/config#stoponterminate) set to `true`.
 
 ## Usage
 

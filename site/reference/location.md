@@ -19,7 +19,7 @@ The object delivered by [`onLocation`](../events/on-location) and returned by [`
 | `isMoving` | `boolean` | Motion state when recorded |
 | `activity.type` | `string` | `still`, `walking`, `on_foot`, `running`, `on_bicycle`, `in_vehicle` or `unknown` |
 | `activity.confidence` | `number` | 0 to 100 |
-| `odometer` | `number` | Metres travelled since the last reset |
+| `odometer` | `number` | Metres travelled since the last reset, up to this position |
 | `event` | `string \| null` | `motionchange`, `heartbeat`, `geofence`, or `null` for an ordinary position |
 | `extras` | `object \| null` | Whatever was passed to `getCurrentPosition` |
 

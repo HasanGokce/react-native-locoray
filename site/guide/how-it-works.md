@@ -17,7 +17,7 @@ flowchart TB
     Store[("Location queue<br/>SQLite")]
     Port["Engine interface<br/>(the only seam)"]
     ExpoLayer["Expo layer"]
-    Native["Small native module<br/>provider, permission, power,<br/>battery settings"]
+    Native["Small native module (planned)<br/>provider, permission, power,<br/>battery settings"]
     Plugin["Config plugin<br/>permissions, background modes"]
   end
   subgraph Expo["Expo SDK 59+"]
@@ -108,10 +108,10 @@ sequenceDiagram
 ```mermaid
 flowchart TB
   S["Stationary, heartbeatInterval reached"] --> P{Platform}
-  P -->|Android| A["Foreground service is alive<br/>request one position"] --> E["onHeartbeat"]
+  P -->|Android| A["Next activity update, position<br/>or background task (about 15 min)"] --> E["onHeartbeat"]
   P -->|iOS| Q{preventSuspend}
-  Q -->|true| I1["Low-accuracy updates keep the app awake<br/>timer fires on time"] --> E
+  Q -->|true| I1["Position updates keep the app awake,<br/>timer fires on time (unverified)"] --> E
   Q -->|false| I2["OS scheduler decides<br/>may be late by hours"] --> E
 ```
 
-[`preventSuspend`](../reference/config#preventsuspend) gives a reliable heartbeat on iOS at a battery cost.
+[`preventSuspend`](../reference/config#preventsuspend) is meant to give a reliable heartbeat on iOS at a battery cost. It is not proven on devices yet.

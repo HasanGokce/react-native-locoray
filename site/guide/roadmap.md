@@ -9,9 +9,9 @@
 | # | Milestone | Status |
 | --- | --- | --- |
 | 0 | Proof on physical devices that Expo's API keeps tracking after the app is closed and after a reboot | Planned |
-| 1 | Core: types, storage, `ready` / `start` / `stop`, `onLocation`, background task | Not started |
-| 2 | Moving and stationary detection, heartbeat, odometer, `getCurrentPosition` | Not started |
-| 3 | Geofences; native module for provider, permission, power and battery events | Not started |
+| 1 | Core: types, storage, `ready` / `start` / `stop`, `onLocation`, background task | Written, tested with a fake engine only |
+| 2 | Moving and stationary detection, heartbeat, odometer, `getCurrentPosition` | Written, tested with a fake engine only |
+| 3 | Geofences; native module for provider, permission, power and battery events | Geofences written, tested with a fake engine only. Native module not started |
 | 4 | Example app, device test matrix | Not started |
 | 5 | `1.0.0-beta.0` on the `beta` npm tag | Not started |
 | | `1.0.0` on `latest`, only after the device matrix passes on physical devices | Not started |

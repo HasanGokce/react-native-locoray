@@ -1,36 +1,49 @@
 {
   "name": "@hasangokce/react-native-locoray",
-  "version": "0.1.0-alpha.1",
-  "description": "Locoray \u2014 open-source background location tracking and native lifecycle notifications for React Native and Expo on iOS and Android",
+  "version": "1.0.0-beta.0",
+  "description": "Locoray: open-source background location tracking for Expo and React Native, built on Expo SDK 59",
   "license": "MIT",
   "main": "build/src/index.js",
   "types": "build/src/index.d.ts",
   "files": [
     "build",
-    "android/build.gradle",
-    "android/src",
-    "ios/*.swift",
-    "ios/*.podspec",
-    "expo-module.config.json",
+    "!build/src/testing",
     "app.plugin.js",
     "README.md",
     "LICENSE"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "node -e \"require('node:fs').rmSync('build', { recursive: true, force: true })\" && tsc -p tsconfig.json",
     "test": "bun run build && tsc -p tsconfig.types.json && node --test tests/*.test.cjs",
     "prepack": "bun run build",
     "prepublishOnly": "bun run test",
     "pack:check": "bun pm pack --dry-run"
   },
   "peerDependencies": {
-    "expo": ">=55 <59",
-    "expo-modules-core": ">=55 <59",
-    "react": ">=19 <20",
-    "react-native": ">=0.83 <0.89"
+    "expo": ">=59",
+    "expo-background-task": ">=59",
+    "expo-location": ">=59",
+    "expo-notifications": ">=59",
+    "expo-sqlite": ">=59",
+    "expo-task-manager": ">=59",
+    "react-native": ">=0.89"
+  },
+  "peerDependenciesMeta": {
+    "expo-notifications": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
+    "@types/react": "~19.3.0",
+    "expo": "~59.0.5",
+    "expo-background-task": "~59.0.2",
+    "expo-location": "~59.0.3",
+    "expo-notifications": "~59.0.3",
+    "expo-sqlite": "~59.0.3",
+    "expo-task-manager": "~59.0.2",
+    "react": "19.3.0",
+    "react-native": "0.89.1",
     "typescript": "7.0.2"
   },
   "engines": {
@@ -60,8 +73,5 @@
     "access": "public",
     "tag": "alpha",
     "registry": "https://registry.npmjs.org/"
-  },
-  "dependencies": {
-    "@expo/config-plugins": "58.0.11"
   }
 }

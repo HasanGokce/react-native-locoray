@@ -12,7 +12,7 @@ flowchart TB
     AA["Position delivery"] --> W1["JS starts without UI"]
     AB["Geofence event"] --> W1
     AC["Motion activity change"] --> W1
-    AD["Provider / power change<br/>(native receivers)"] --> W1
+    AD["Provider / power change<br/>(native receivers, planned)"] --> W1
     AE["Device reboot<br/>(to be proven in milestone 0)"] --> W1
     AF["User force-stop in settings"] --> X1["Nothing until the app is opened"]
   end
@@ -32,7 +32,7 @@ flowchart TB
 | --- | --- |
 | App in background, screen locked | Tracking continues through the foreground service |
 | App swiped from recents | Tracking continues; events go to the [background task](../api/background-task) |
-| Device rebooted | Tracking resumes when [`startOnBoot`](../reference/config#startonboot) is `true` |
+| Device rebooted | Tracking resumes (to be proven on devices). [`startOnBoot: false`](../reference/config#startonboot) has no effect in this build |
 | Force stop in system settings | Nothing runs until the user opens the app |
 
 Some manufacturers add their own battery restrictions. Use [`isIgnoringBatteryOptimizations()`](../api/device#isignoringbatteryoptimizations) and [`openBatterySettings()`](../api/device#openbatterysettings) to guide the user.
@@ -45,4 +45,4 @@ Some manufacturers add their own battery restrictions. Use [`isIgnoringBatteryOp
 | App swiped away | Tracking pauses, then resumes when the device leaves the geofence Locoray keeps around the last position |
 | Device rebooted | Resumes after the first unlock, on the next significant movement |
 
-iOS does not wake an app for motion activity, and it schedules background tasks when it chooses. That is why the [heartbeat](../events/on-heartbeat) is best effort on iOS unless `preventSuspend` is on.
+iOS does not wake an app for motion activity, and it schedules background tasks when it chooses. That is why the [heartbeat](../events/on-heartbeat) is best effort on iOS unless `preventSuspend` is on, which is not proven on devices yet.

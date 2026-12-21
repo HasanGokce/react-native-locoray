@@ -6,6 +6,10 @@ Locoray v1 is not released yet and nothing on this page has been verified on phy
 
 Fires when: Battery saver (Android) or Low Power Mode (iOS) was switched on or off. Both can delay background positions.
 
+:::info Not in this build
+Expo does not report this change. You can subscribe, but the event never fires until Locoray's native module is added.
+:::
+
 ## Usage
 
 ```ts
@@ -27,4 +31,4 @@ When the app is closed and no listener exists, this event goes to the [backgroun
 
 ## Platform notes
 
-On Android this also reaches the background task when the app is closed.
+Planned: on Android this also reaches the background task when the app is closed.
