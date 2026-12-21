@@ -93,3 +93,9 @@ test('unknown identifier changes nothing', () => {
   assert.equal(r.action, null);
   assert.equal(r.entries, e);
 });
+
+test('non-object input from JavaScript callers throws invalid-argument', () => {
+  for (const bad of [null, {}, 'x', 5, undefined]) invalid(() => g.addGeofences([], bad, 'ios'));
+  for (const item of [null, 5, [], 'x', undefined]) invalid(() => g.addGeofences([], [fence('ok'), item], 'ios'));
+  for (const id of [5, '', null, undefined]) invalid(() => g.removeGeofence([], id));
+});

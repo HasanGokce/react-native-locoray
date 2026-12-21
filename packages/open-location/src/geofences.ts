@@ -18,6 +18,8 @@ const bad = (message: string): never => {
 };
 
 function normalise(g: Geofence): Required<Geofence> {
+  // JavaScript callers can pass anything.
+  if (typeof g !== 'object' || g === null || Array.isArray(g)) bad('a geofence must be an object');
   if (typeof g.identifier !== 'string' || g.identifier === '') bad('geofence identifier must be a non-empty string');
   const inRange = (v: unknown, min: number, max: number): v is number =>
     typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max;
@@ -43,7 +45,8 @@ export function addGeofences(
   entries: readonly GeofenceEntry[],
   added: readonly Geofence[],
   platform: 'ios' | 'android',
-): GeofenceEntry[] {
+): readonly GeofenceEntry[] {
+  if (!Array.isArray(added)) bad('geofences must be an array');
   const seen = new Set<string>();
   const fences = added.map((g) => {
     const n = normalise(g);
@@ -71,8 +74,9 @@ export function addGeofences(
   return result;
 }
 
-export function removeGeofence(entries: readonly GeofenceEntry[], identifier: string): GeofenceEntry[] {
-  if (!entries.some((e) => e.geofence.identifier === identifier)) return entries as GeofenceEntry[];
+export function removeGeofence(entries: readonly GeofenceEntry[], identifier: string): readonly GeofenceEntry[] {
+  if (typeof identifier !== 'string' || identifier === '') bad('geofence identifier must be a non-empty string');
+  if (!entries.some((e) => e.geofence.identifier === identifier)) return entries;
   return entries.filter((e) => e.geofence.identifier !== identifier);
 }
 
@@ -97,10 +101,10 @@ export function crossGeofence(
   entries: readonly GeofenceEntry[],
   identifier: string,
   inside: boolean,
-): { entries: GeofenceEntry[]; action: 'ENTER' | 'EXIT' | null } {
+): { entries: readonly GeofenceEntry[]; action: 'ENTER' | 'EXIT' | null } {
   const at = entries.findIndex((e) => e.geofence.identifier === identifier);
   const entry = at < 0 ? undefined : entries[at];
-  if (entry === undefined || entry.inside === inside) return { entries: entries as GeofenceEntry[], action: null };
+  if (entry === undefined || entry.inside === inside) return { entries, action: null };
 
   let action: 'ENTER' | 'EXIT' | null = null;
   if (inside) action = entry.geofence.notifyOnEntry ? 'ENTER' : null;
