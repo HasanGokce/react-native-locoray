@@ -10,6 +10,22 @@ bounded SQLite storage and notification delivery without a running React listene
 host builds are available from source; physical-device background/battery acceptance
 checks remain outstanding. iPhone distribution requires your Apple signing account.
 
+## v1 is in progress
+
+Locoray v1 is being rebuilt on top of Expo SDK 59's new location API as an open-source
+replacement for Transistorsoft's `react-native-background-geolocation`: the same style
+of API and events, moving/stationary detection, heartbeat, geofences, and tracking that
+resumes after the app is closed. **v1 will require Expo SDK 59 or later.** It is a
+design today, not a release, and nothing in it has been verified on devices yet.
+
+- [Documentation site](https://hasangokce.github.io/react-native-locoray/): every event, method and config option, with a page each
+- [How it works](site/guide/how-it-works.md): components, states and what wakes a closed app, in diagrams
+- [Events](site/events/index.md) · [Config](site/reference/config.md) · [Migrating from Transistorsoft](site/guide/migrating-from-transistorsoft.md) · [Roadmap](site/guide/roadmap.md)
+
+The site's sources live in `site/`. Run it locally with `bun run docs:dev`.
+
+Everything below describes the published `0.1.0-alpha` packages.
+
 ## Install on your phone
 
 [Download Android demo APK](https://github.com/HasanGokce/react-native-locoray/releases/download/v0.1.0-alpha.0/locoray-demo.apk) · [Installation guide](docs/INSTALL.md)

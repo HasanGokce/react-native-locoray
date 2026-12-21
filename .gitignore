@@ -12,3 +12,9 @@ Pods/
 # Local release signing material and build artifacts.
 /.local-signing/
 /artifacts/
+
+# Documentation site build output.
+site/.vitepress/dist/
+site/.vitepress/cache/
+
+.claude/

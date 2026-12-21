@@ -1,0 +1,25 @@
+# Roadmap
+
+## Released
+
+`0.1.0-alpha`: own Kotlin and Swift engines, start and stop, a bounded location queue and lifecycle notifications. No restart after the app is closed or the device reboots. Targets Expo 55 to 58. It will be deprecated on npm when v1 ships.
+
+## Version 1
+
+| # | Milestone | Status |
+| --- | --- | --- |
+| 0 | Proof on physical devices that Expo's API keeps tracking after the app is closed and after a reboot | Planned |
+| 1 | Core: types, storage, `ready` / `start` / `stop`, `onLocation`, background task | Not started |
+| 2 | Moving and stationary detection, heartbeat, odometer, `getCurrentPosition` | Not started |
+| 3 | Geofences; native module for provider, permission, power and battery events | Not started |
+| 4 | Example app, device test matrix | Not started |
+| 5 | `1.0.0-beta.0` on the `beta` npm tag | Not started |
+| | `1.0.0` on `latest`, only after the device matrix passes on physical devices | Not started |
+
+If milestone 0 shows a gap, the plan changes before milestone 1: a boot receiver or significant-change monitoring is added to the native module, or Android keeps its own engine.
+
+## After version 1
+
+- Optional HTTP uploader as a separate package. Never hidden uploads.
+- Scheduler (tracking by time of day).
+- Polygon geofences, and more geofences than the OS limit.

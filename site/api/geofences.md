@@ -1,0 +1,58 @@
+# Geofences
+
+:::warning Design preview
+Locoray v1 is not released yet and nothing on this page has been verified on physical devices. Names and defaults can change before `1.0.0-beta.0`.
+:::
+
+Circular geofences. Crossing one fires [`onGeofence`](../events/on-geofence), also when the app is closed. Limits come from the OS: 20 on iOS (Locoray uses one itself), 100 on Android.
+
+## addGeofence
+
+```ts
+addGeofence(geofence: {
+  identifier: string;
+  latitude: number;
+  longitude: number;
+  radius: number;          // metres
+  notifyOnEntry?: boolean; // default true
+  notifyOnExit?: boolean;  // default true
+}): Promise<void>
+```
+
+Adds or replaces the geofence with this identifier.
+
+```ts
+await Locoray.addGeofence({ identifier: 'site-12', latitude: 41.01, longitude: 28.97, radius: 200 });
+```
+
+## addGeofences
+
+```ts
+addGeofences(geofences: Geofence[]): Promise<void>
+```
+
+Adds several at once.
+
+## removeGeofence
+
+```ts
+removeGeofence(identifier: string): Promise<void>
+```
+
+Removes one geofence.
+
+## removeGeofences
+
+```ts
+removeGeofences(): Promise<void>
+```
+
+Removes all geofences added by your app.
+
+## getGeofences
+
+```ts
+getGeofences(): Promise<Geofence[]>
+```
+
+Lists the geofences added by your app.

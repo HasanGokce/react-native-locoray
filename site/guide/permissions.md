@@ -1,0 +1,36 @@
+# Permissions
+
+:::warning Design preview
+Locoray v1 is not released yet and nothing on this page has been verified on physical devices. Names and defaults can change before `1.0.0-beta.0`.
+:::
+
+Background tracking needs more than one permission, and each OS asks for them in steps.
+
+| Permission | iOS | Android | Needed for |
+| --- | --- | --- | --- |
+| Location while using the app | Yes | Yes | Any position |
+| Location always / in background | Yes | Yes (Android 10+) | Tracking and waking when the app is closed |
+| Motion and fitness / activity recognition | Yes | Yes (Android 10+) | Moving and stationary detection |
+| Notifications | No | Yes (Android 13+) | Showing the foreground notification |
+
+## Asking
+
+Ask in this order, each from a visible screen:
+
+```ts
+await Locoray.requestPermission('location');
+await Locoray.requestPermission('backgroundLocation');
+await Locoray.requestPermission('notifications');
+```
+
+A resolved promise means the request was made, not that it was granted. Read the result with [`getProviderState()`](../api/device#getproviderstate) and listen to [`onProviderChange`](../events/on-provider-change), because the user can change it later in system settings.
+
+On Android, set [`backgroundPermissionRationale`](../reference/config#backgroundpermissionrationale) to explain the background permission before the system screen opens.
+
+## If a permission is missing
+
+| Missing | Result |
+| --- | --- |
+| Background location | Tracking works only while the app is visible; nothing wakes a closed app |
+| Motion | Stationary detection falls back to position data only |
+| Notifications (Android) | Tracking still runs; the notification is not shown in the drawer |
