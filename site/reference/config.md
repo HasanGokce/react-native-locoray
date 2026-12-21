@@ -165,12 +165,15 @@ Notifications never contain coordinates. A geofence identifier is shown as you w
 Notifications.setNotificationHandler({
   handleNotification: async ({ request }) => {
     const isLocoray = request.identifier.startsWith('locoray-debug-');
+    // Put your own rule for other notifications here; this example hides them.
     return { shouldShowBanner: isLocoray, shouldShowList: isLocoray, shouldPlaySound: false, shouldSetBadge: false };
   },
 });
 ```
 
 Your own notification listeners also receive these notifications; the identifier tells them apart.
+
+If your app shows notifications with another library, be careful on iOS: while `debug` is active, the default handler of `expo-notifications` decides for all notifications that arrive while the app is visible, also those of the other library.
 
 :::info Unverified
 None of this has been seen on a physical device: not how iOS and Android show these notifications, and not that they appear when the app is closed.
