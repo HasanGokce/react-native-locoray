@@ -158,6 +158,8 @@ export type ErrorCode =
   | 'invalid-argument'
   /** `ready()` has never been called on this installation. */
   | 'not-ready'
+  /** The call only makes sense while tracking is on and not blocked. */
+  | 'not-tracking'
   /** The location permission needed for the call is missing. */
   | 'permission-denied'
   /** No position arrived in time. */
