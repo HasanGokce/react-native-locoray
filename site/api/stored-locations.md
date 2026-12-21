@@ -37,3 +37,7 @@ destroyLocations(): Promise<void>
 ```
 
 Deletes all stored locations.
+
+## Damaged database
+
+When SQLite reports that the database file is damaged, Locoray replaces it with an empty one and logs an error, because it could not work again otherwise. The stored locations are lost. If this happens while the app starts, the config, the geofences and the tracking state are lost too: tracking is off until your app calls [`ready()`](./lifecycle#ready) and [`start()`](./lifecycle#start) again.
