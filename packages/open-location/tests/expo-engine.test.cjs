@@ -16,11 +16,14 @@ const backgroundEnums = require(path.join(backgroundBuild, 'BackgroundTask.types
 const position = { coordinates: { latitude: 1, longitude: 2 }, timestamp: 1000.4, horizontalAccuracy: 5 };
 const settle = () => new Promise((resolve) => { setImmediate(() => setImmediate(resolve)); });
 
-/** Loads a fresh engine on stub packages. `calls` lists what reached Expo, in order. */
-function load(platform = 'android') {
+/**
+ * Loads a fresh engine on stub packages. `calls` lists what reached Expo, in order. With
+ * `earlier`, the world of an ended process, the OS still has the tasks registered there.
+ */
+function load(platform = 'android', earlier = undefined) {
   const calls = [];
   const world = {
-    calls, tasks: new Map(), registered: new Set(), watchers: [], alerts: [], appState: undefined,
+    calls, tasks: new Map(), registered: new Set(earlier?.registered), options: new Map(earlier?.options), watchers: [], alerts: [], appState: undefined,
     foreground: { granted: true, status: 'granted', accuracy: 'full', scope: 'always' },
     background: { granted: true, status: 'granted', accuracy: 'full', scope: 'always' },
     motion: { granted: true }, backgroundStatus: 2, fail: {}, position,
@@ -35,6 +38,7 @@ function load(platform = 'android') {
     async start(regions) {
       call(`${this.kind}.start`, regions ? this.name : this.profile, ...(regions ? [regions] : []));
       world.registered.add(this.name);
+      world.options.set(this.name, regions ? { regions } : { profile: this.profile });
     }
     async stop() { call(`${this.kind}.stop`, ...(this.kind === 'regions' ? [this.name] : [])); world.registered.delete(this.name); }
     async hasStarted() { return world.registered.has(this.name); }
@@ -75,6 +79,7 @@ function load(platform = 'android') {
     },
     'expo-task-manager': {
       defineTask: (name, run) => { world.tasks.set(name, run); },
+      getTaskOptionsAsync: async (name) => (world.registered.has(name) ? world.options.get(name) : null),
       isTaskRegisteredAsync: async () => world.wakeTaskRegistered,
     },
     'expo-background-task': {
@@ -200,6 +205,44 @@ test('iOS keeps a running delivery when the profile stays the same, until it rep
   await world.run(name, null, { code: 1, message: 'ended' });
   await world.engine.startPositions(moving);
   assert.deepEqual(world.calls, [['positions.stop'], ['positions.start', 'default']]);
+});
+
+test('iOS leaves a delivery of an earlier process alone while the profile stays the same', async () => {
+  const earlier = load('ios');
+  await earlier.engine.startPositions(moving);
+  const world = load('ios', earlier);
+  await world.engine.startPositions(moving);
+  assert.deepEqual(world.calls, []);
+  await world.engine.startPositions(still);
+  assert.deepEqual(world.calls, [['positions.stop'], ['positions.start', 'lowPower']]);
+});
+
+test('iOS restarts a delivery of an earlier process that reported an error in this one, once', async () => {
+  const earlier = load('ios');
+  const name = await positionTask(earlier);
+  const world = load('ios', earlier);
+  // Expo hands over an error from before the bundle loaded, so it can precede every start.
+  await world.run(name, null, { code: 1, message: 'ended' });
+  await world.engine.startPositions(moving);
+  await world.engine.startPositions(moving);
+  assert.deepEqual(world.calls, [['positions.stop'], ['positions.start', 'default']]);
+});
+
+test('iOS starts a delivery that is no longer registered', async () => {
+  const world = load('ios');
+  await positionTask(world);
+  world.registered.clear();
+  world.calls.length = 0;
+  await world.engine.startPositions(moving);
+  assert.deepEqual(world.calls, [['positions.stop'], ['positions.start', 'default']]);
+});
+
+test('Android restarts a delivery of an earlier process', async () => {
+  const earlier = load();
+  await earlier.engine.startPositions(moving);
+  const world = load('android', earlier);
+  await world.engine.startPositions(moving);
+  assert.deepEqual(world.calls, [['positions.stop'], ['positions.start', 'otherNavigation']]);
 });
 
 test('Android without the background permission watches in process, and uses the task once it is granted', async () => {
