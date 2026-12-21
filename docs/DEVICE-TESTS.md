@@ -25,7 +25,8 @@ Use a development build or a release build. Expo Go does not work.
 
 - [ ] Swipe the app away: tracking continues and the background task receives events.
 - [ ] Android: reboot, do not open the app. Tracking resumes (`startOnBoot`).
-- [ ] iOS: force-quit the app, then move. The app is relaunched (significant-change).
+- [ ] iOS: force-quit the app, then move out of the geofence Locoray keeps around the last position. The app is relaunched ([closed-app guide](../site/guide/closed-app.md)).
+- [ ] `stopOnTerminate: true`: swipe the app away and tracking stops, nothing restarts.
 - [ ] Android force-stop: nothing runs. This is an OS limit and is expected.
 
 ## Heartbeat and geofences
@@ -34,10 +35,13 @@ Use a development build or a release build. Expo Go does not work.
 - [ ] Geofence enter and exit fire in the foreground, in the background and with the app closed.
 - [ ] The OS geofence limit is reported, not hidden.
 
-## Android power
+## Power and battery (what this build should do)
 
-- [ ] With battery optimisation on, note how long tracking survives. `isIgnoringBatteryOptimizations()` and `openBatterySettings()` work if the native module provides them.
-- [ ] `isPowerSaveMode()` follows the system setting.
+- [ ] `isPowerSaveMode()` rejects with code `unsupported` on iOS and Android, because Expo has no API for it.
+- [ ] `isIgnoringBatteryOptimizations()` rejects on Android.
+- [ ] `openBatterySettings()` opens the system list of apps for battery optimisation.
+- [ ] `preventSuspend: true` on iOS: the heartbeat fires on time with the screen locked. Note the real interval.
+- [ ] Android with battery optimisation on: note how long tracking survives.
 
 ## Record
 

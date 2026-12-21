@@ -4,6 +4,15 @@ const plugin = require('../build/plugin/index.js').default;
 const withExpoLocation = require('expo-location/app.plugin.js').default;
 
 const fresh = () => ({ name: 'test', slug: 'test' });
+// The full set on site/guide/bare-react-native.md. RECEIVE_BOOT_COMPLETED is needed by expo-location's
+// LocationUpdatesHandle.start(), which throws without it.
+const ANDROID_PERMISSIONS = [
+  'android.permission.ACCESS_COARSE_LOCATION', 'android.permission.ACCESS_FINE_LOCATION',
+  'android.permission.ACCESS_BACKGROUND_LOCATION', 'android.permission.FOREGROUND_SERVICE',
+  'android.permission.FOREGROUND_SERVICE_LOCATION', 'android.permission.POST_NOTIFICATIONS',
+  'android.permission.ACTIVITY_RECOGNITION', 'com.google.android.gms.permission.ACTIVITY_RECOGNITION',
+  'android.permission.RECEIVE_BOOT_COMPLETED',
+];
 const MOTION_KEY = 'NSMotionUsageDescription';
 
 async function runIos(config, initial = {}, times = 2) {
@@ -53,6 +62,7 @@ test('iOS usage texts are passed through verbatim', async () => {
   const plist = await runIos(config);
   assert.equal(plist.NSLocationWhenInUseUsageDescription, 'Yolculuk sırasında konumunuz kullanılır.');
   assert.equal(plist.NSLocationAlwaysAndWhenInUseUsageDescription, 'Takip arka planda sürer.');
+  assert.equal(plist.NSLocationAlwaysUsageDescription, 'Takip arka planda sürer.');
   assert.equal(plist[MOTION_KEY], 'Hareket durumu algılanır.');
 });
 
@@ -114,14 +124,13 @@ test('listed twice in the same app, the mods still run once', async () => {
 
 // createRunOncePlugin: the first caller of expo-location wins, a later call is skipped entirely.
 test('app lists expo-location before Locoray: the app props win, Locoray still adds what it needs', async () => {
-  let config = withExpoLocation(fresh(), { locationWhenInUsePermission: 'From the app' });
+  let config = withExpoLocation(fresh(), { locationWhenInUsePermission: 'From the app' }); // no background flags
   config = plugin(config, { locationPermission: 'From Locoray' });
   const plist = await runIos(config);
   assert.equal(plist.NSLocationWhenInUseUsageDescription, 'From the app');
   assert.ok(plist.UIBackgroundModes.includes('location'));
   const names = permissionNames(await runManifest(config));
-  assert.ok(names.includes('android.permission.ACCESS_BACKGROUND_LOCATION'));
-  assert.ok(names.includes('android.permission.FOREGROUND_SERVICE_LOCATION'));
+  for (const expected of ANDROID_PERMISSIONS) assert.ok(names.includes(expected), `missing ${expected}`);
 });
 
 test('app lists expo-location after Locoray: the Locoray props win', async () => {

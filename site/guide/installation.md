@@ -38,7 +38,7 @@ Every option is optional. Pass them as `["@hasangokce/react-native-locoray", { .
 | Option | Type | Default | What it does |
 | --- | --- | --- | --- |
 | `locationPermission` | string | The text of `expo-location` | iOS text for the "while using the app" location prompt (`NSLocationWhenInUseUsageDescription`). |
-| `backgroundLocationPermission` | string | The text of `expo-location` | iOS text for the "always" location prompt (`NSLocationAlwaysAndWhenInUseUsageDescription`). |
+| `backgroundLocationPermission` | string | The text of `expo-location` | iOS text for the "always" location prompt (`NSLocationAlwaysAndWhenInUseUsageDescription` and `NSLocationAlwaysUsageDescription`). |
 | `motionPermission` | string | The text of `expo-location` | iOS text for the motion and fitness prompt (`NSMotionUsageDescription`). |
 | `androidNotificationIcon` | string | none | Path to the icon of the Android foreground-service notification: a 96x96 white PNG with transparency. |
 
@@ -74,18 +74,15 @@ See [Background task](../api/background-task).
 
 ## Start tracking
 
-Ask for permissions first, each from a visible screen and in the order of the [permissions guide](./permissions):
-
-```ts
-await Locoray.requestPermission('location');
-await Locoray.requestPermission('backgroundLocation');
-await Locoray.requestPermission('notifications');
-```
-
-Then configure and start:
+Call `ready()` first, add your listeners, then ask for permissions, each from a visible screen and in the order of the [permissions guide](./permissions). `ready()` comes first because [`backgroundPermissionRationale`](../reference/config#backgroundpermissionrationale) is read from its config.
 
 ```ts
 await Locoray.ready({ distanceFilter: 50, heartbeatInterval: 900 });
 Locoray.onLocation((location) => console.log(location.coords));
+
+await Locoray.requestPermission('location');
+await Locoray.requestPermission('backgroundLocation');
+await Locoray.requestPermission('notifications');
+
 await Locoray.start();
 ```

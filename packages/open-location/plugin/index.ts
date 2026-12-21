@@ -1,3 +1,4 @@
+import type expoLocationProps from 'expo-location/plugin';
 import { AndroidConfig, withInfoPlist, type ConfigPlugin } from 'expo/config-plugins';
 
 export interface LocorayPluginOptions {
@@ -11,19 +12,9 @@ export interface LocorayPluginOptions {
   androidNotificationIcon?: string;
 }
 
-// The props of expo-location's own plugin that we use. The package only exports
-// `app.plugin.js` without types, so the shape is written out here.
-interface ExpoLocationProps {
-  locationAlwaysAndWhenInUsePermission?: string;
-  locationAlwaysPermission?: string;
-  locationWhenInUsePermission?: string;
-  motionUsagePermission?: string;
-  isIosBackgroundLocationEnabled: boolean;
-  isAndroidBackgroundLocationEnabled: boolean;
-  isAndroidForegroundServiceEnabled: boolean;
-  isAndroidMotionActivityEnabled: boolean;
-  androidForegroundServiceIcon?: string;
-}
+// expo-location only exports `Props` from a path its `exports` map hides, so take it from the
+// `./plugin` export instead: a renamed or removed prop fails the build.
+type ExpoLocationProps = NonNullable<Parameters<typeof expoLocationProps>[0]>;
 
 const KNOWN_OPTIONS = ['locationPermission', 'backgroundLocationPermission', 'motionPermission', 'androidNotificationIcon'];
 
@@ -55,7 +46,10 @@ const withLocoray: ConfigPlugin<LocorayPluginOptions | void> = (config, options)
     isAndroidMotionActivityEnabled: true,
   };
   if (location !== undefined) props.locationWhenInUsePermission = location;
-  if (background !== undefined) props.locationAlwaysAndWhenInUsePermission = background;
+  if (background !== undefined) {
+    props.locationAlwaysAndWhenInUsePermission = background;
+    props.locationAlwaysPermission = background;
+  }
   if (motion !== undefined) props.motionUsagePermission = motion;
   if (icon !== undefined) props.androidForegroundServiceIcon = icon;
 
@@ -69,11 +63,16 @@ const withLocoray: ConfigPlugin<LocorayPluginOptions | void> = (config, options)
     return c;
   });
   config = AndroidConfig.Permissions.withPermissions(config, [
+    'android.permission.ACCESS_COARSE_LOCATION',
+    'android.permission.ACCESS_FINE_LOCATION',
     'android.permission.ACCESS_BACKGROUND_LOCATION',
     'android.permission.FOREGROUND_SERVICE',
     'android.permission.FOREGROUND_SERVICE_LOCATION',
     'android.permission.POST_NOTIFICATIONS',
     'android.permission.ACTIVITY_RECOGNITION',
+    'com.google.android.gms.permission.ACTIVITY_RECOGNITION',
+    // expo-location's background updates throw at start() when this one is missing.
+    'android.permission.RECEIVE_BOOT_COMPLETED',
   ]);
 
   // These are loaded when the plugin runs, from the app's own node_modules (peer dependencies).

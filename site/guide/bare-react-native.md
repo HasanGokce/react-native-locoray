@@ -16,7 +16,7 @@ The difference from an Expo app is the config plugin: it only runs with `expo pr
 
 These are the `Info.plist` entries the plugin writes, as checked by the plugin tests. Text values are the `expo-location` defaults unless you set the plugin options.
 
-- `NSLocationWhenInUseUsageDescription`, `NSLocationAlwaysAndWhenInUseUsageDescription`, `NSLocationAlwaysUsageDescription`: location usage texts.
+- `NSLocationWhenInUseUsageDescription`, `NSLocationAlwaysAndWhenInUseUsageDescription`, `NSLocationAlwaysUsageDescription`: location usage texts (the "always" text from `backgroundLocationPermission` goes into both always keys).
 - `NSMotionUsageDescription`: motion usage text.
 - `NSLocationTemporaryUsageDescriptionDictionary` with the key `ExpoLocationFullAccuracy`: text for asking for precise location.
 - `UIBackgroundModes`: `location`, `fetch` and `processing`.

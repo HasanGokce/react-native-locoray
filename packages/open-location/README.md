@@ -38,12 +38,13 @@ Locoray.defineBackgroundTask(async (event) => {
 ```
 
 ```ts
+await Locoray.ready({ distanceFilter: 50, heartbeatInterval: 900 });
+Locoray.onLocation((location) => console.log(location.coords));
+
 await Locoray.requestPermission('location');
 await Locoray.requestPermission('backgroundLocation');
 await Locoray.requestPermission('notifications');
 
-await Locoray.ready({ distanceFilter: 50, heartbeatInterval: 900 });
-Locoray.onLocation((location) => console.log(location.coords));
 await Locoray.start();
 ```
 
