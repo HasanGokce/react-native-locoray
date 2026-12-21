@@ -436,6 +436,19 @@ test('without background tasks the timer remains and the reason is reported once
   }
 });
 
+test('a damaged database is deleted by the name it was opened with, and logged', async (t) => {
+  const error = t.mock.method(console, 'error', () => {});
+  const world = load();
+  const names = [];
+  Object.assign(world.modules['expo-sqlite'], {
+    openDatabaseAsync: async (name) => { names.push(['open', name]); throw new Error('Error code 26: file is not a database'); },
+    deleteDatabaseAsync: async (name) => { names.push(['delete', name]); },
+  });
+  await assert.rejects(world.engine.store.readState(), /not a database/);
+  assert.deepEqual(names, [['open', 'locoray.db'], ['delete', 'locoray.db'], ['open', 'locoray.db']]);
+  assert.equal(error.mock.callCount(), 1);
+});
+
 test('returning to the foreground sends the provider state, then a wake', async () => {
   const world = load();
   world.appState('background');
