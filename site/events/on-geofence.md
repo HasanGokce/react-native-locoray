@@ -31,4 +31,6 @@ When the app is closed and no listener exists, this event goes to the [backgroun
 
 ## Platform notes
 
-Geofence events wake a closed app on both platforms. Limits: 20 geofences on iOS (one is used by Locoray itself), 100 on Android.
+Geofence events wake a closed app on both platforms. The OS allows 20 regions on iOS and 100 on Android for the whole app. Locoray itself uses one region on both platforms (on Android while stationary), so your app gets 19 and 99.
+
+A geofence added while the device is already inside it reports `ENTER`. The OS repeats its reports after every registration and relaunch; Locoray remembers the last state and does not pass repeats on to your app. Only a real change fires the event. A geofence with `notifyOnEntry` or `notifyOnExit` set to `false` stays silent for that direction.
