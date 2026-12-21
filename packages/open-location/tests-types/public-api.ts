@@ -13,7 +13,7 @@ const config: Required<Config> = {
   preventSuspend: false, stopOnTerminate: false, startOnBoot: true, maxRecords: 1000, maxDaysToPersist: 3,
   notification: { title: 'Tracking', text: 'Recording your route' },
   backgroundPermissionRationale: { title: 'a', message: 'b', positiveAction: 'c', negativeAction: 'd' },
-  logLevel: 'off',
+  logLevel: 'off', debug: 'always',
 };
 const site: Geofence = { identifier: 'site-12', latitude: 41.01, longitude: 28.97, radius: 200 };
 

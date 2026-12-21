@@ -34,7 +34,7 @@ test('ready returns the documented state and nothing internal', async () => {
   assert.deepEqual(await locoray.ready({ distanceFilter: 20 }), {
     desiredAccuracy: 'high', distanceFilter: 20, stopTimeout: 5, stationaryRadius: 150,
     heartbeatInterval: 900, preventSuspend: false, stopOnTerminate: false, startOnBoot: true,
-    maxRecords: 1000, maxDaysToPersist: 3, logLevel: 'off', enabled: false, isMoving: false, odometer: 0,
+    maxRecords: 1000, maxDaysToPersist: 3, logLevel: 'off', debug: false, enabled: false, isMoving: false, odometer: 0,
   });
   assert.deepEqual(events, []);
 });

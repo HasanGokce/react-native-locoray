@@ -23,9 +23,15 @@
     "expo": ">=59",
     "expo-background-task": ">=59",
     "expo-location": ">=59",
+    "expo-notifications": ">=59",
     "expo-sqlite": ">=59",
     "expo-task-manager": ">=59",
     "react-native": ">=0.89"
+  },
+  "peerDependenciesMeta": {
+    "expo-notifications": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
@@ -33,6 +39,7 @@
     "expo": "~59.0.5",
     "expo-background-task": "~59.0.2",
     "expo-location": "~59.0.3",
+    "expo-notifications": "~59.0.3",
     "expo-sqlite": "~59.0.3",
     "expo-task-manager": "~59.0.2",
     "react": "19.3.0",

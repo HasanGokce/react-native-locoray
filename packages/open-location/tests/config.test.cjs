@@ -15,7 +15,7 @@ test('defaults match the docs', () => {
   assert.deepEqual(defaultConfig, {
     desiredAccuracy: 'high', distanceFilter: 50, stopTimeout: 5, stationaryRadius: 150,
     heartbeatInterval: 900, preventSuspend: false, stopOnTerminate: false, startOnBoot: true,
-    maxRecords: 1000, maxDaysToPersist: 3, logLevel: 'off',
+    maxRecords: 1000, maxDaysToPersist: 3, logLevel: 'off', debug: false,
   });
   assert.ok(!('notification' in defaultConfig));
   assert.ok(!('backgroundPermissionRationale' in defaultConfig));
@@ -83,6 +83,12 @@ test('enums and booleans', () => {
   invalid(() => resolveConfig({ preventSuspend: 1 }), /preventSuspend/);
   invalid(() => resolveConfig({ startOnBoot: null }), /startOnBoot/);
   assert.equal(resolveConfig({ desiredAccuracy: 'balanced' }).desiredAccuracy, 'balanced');
+});
+
+test('debug is false, true or always', () => {
+  for (const debug of [false, true, 'always']) assert.equal(resolveConfig({ debug }).debug, debug);
+  assert.equal(mergeConfig(resolveConfig({ debug: 'always' }), { stopTimeout: 9 }).debug, 'always');
+  for (const debug of ['true', 'never', 1, null, {}]) invalid(() => resolveConfig({ debug }), /debug.*true.*false.*'always'/);
 });
 
 const ranges = {

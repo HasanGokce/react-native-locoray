@@ -76,6 +76,14 @@ export type EngineEvent =
  */
 export type EngineEventHandler = (event: EngineEvent) => Promise<void>;
 
+/** For the developer (`debug`), without sound. */
+export interface DebugNotification {
+  title: string;
+  text: string;
+  /** Takes the place of the last one with the same key. `null`: stands alone. */
+  replaces: string | null;
+}
+
 /** Durable storage. Every method is atomic, and a resolved write survives a process kill. */
 export interface EngineStore {
   insertLocation(location: Location): Promise<void>;
@@ -97,6 +105,8 @@ export interface EngineStore {
 
 export interface Engine {
   readonly platform: 'ios' | 'android';
+  /** `false` for a release build, and when the engine cannot tell. */
+  readonly isDevelopment: boolean;
   readonly store: EngineStore;
 
   /**
@@ -139,9 +149,12 @@ export interface Engine {
   setWake(at: number | null): Promise<void>;
 
   getProviderState(): Promise<ProviderState>;
-  /** Resolves when the request was made. `motion` is asked for by `start()`, not by the app. */
+  /**
+   * Resolves when the request was made. `motion` is asked for by `start()`, not by the app.
+   * `debugNotifications` covers `notifications` and lets `notify` show something.
+   */
   requestPermission(
-    kind: PermissionKind | 'motion',
+    kind: PermissionKind | 'motion' | 'debugNotifications',
     rationale?: BackgroundPermissionRationale,
   ): Promise<void>;
 
@@ -150,6 +163,12 @@ export interface Engine {
   openBatterySettings(): Promise<Support<void>>;
   /** A value that changes with every device boot. Needed for `startOnBoot: false`. */
   getBootId(): Promise<Support<string>>;
+
+  /**
+   * Shows a local notification. It must settle within a few seconds, because an OS background
+   * task stays open for it. Touches no other notification of the app.
+   */
+  notify(notification: DebugNotification): Promise<void>;
 
   /** Epoch milliseconds. */
   now(): number;

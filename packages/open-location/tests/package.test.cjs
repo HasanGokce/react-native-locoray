@@ -38,6 +38,11 @@ test('the Expo packages are peers, and the old config-plugins dependency is gone
   assert.deepEqual(Object.keys(manifest.dependencies ?? {}), []);
 });
 
+test('expo-notifications is an optional peer, needed only for debug', () => {
+  assert.equal(manifest.peerDependencies['expo-notifications'], '>=59');
+  assert.deepEqual(manifest.peerDependenciesMeta, { 'expo-notifications': { optional: true } });
+});
+
 test('the tarball has the consumer entry points', () => {
   assert.equal(manifest.main, 'build/src/index.js');
   assert.equal(manifest.types, 'build/src/index.d.ts');

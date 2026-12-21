@@ -116,6 +116,13 @@ test('no Gradle minSdk mod: SDK 59 and React Native 0.89 already require 24 or m
   assert.equal(config.mods.android.gradleProperties, undefined);
 });
 
+test('nothing of expo-notifications is added: only apps that use debug install it', async () => {
+  const config = plugin(fresh());
+  assert.equal(config.mods.ios.entitlements, undefined, 'no push entitlement');
+  assert.equal(config.mods.ios.xcodeproj, undefined);
+  assert.equal(config._internal?.pluginHistory?.['expo-notifications'], undefined);
+});
+
 test('listed twice in the same app, the mods still run once', async () => {
   const config = plugin(plugin(fresh()));
   const names = permissionNames(await runManifest(config));

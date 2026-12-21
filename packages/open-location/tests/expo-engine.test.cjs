@@ -91,6 +91,7 @@ function load(platform = 'android', earlier = undefined) {
       registerTaskAsync: async (name, options) => { call('background.register', options); world.wakeTask = name; },
       unregisterTaskAsync: async () => { call('background.unregister'); },
     },
+    expo: { requireOptionalNativeModule: (name) => (world.hasNotifications && name === 'ExpoNotificationScheduler' ? {} : null) },
     'expo-sqlite': { openDatabaseAsync: async () => { throw new Error('not used here'); } },
     'react-native': {
       Platform: { OS: platform },
@@ -99,16 +100,37 @@ function load(platform = 'android', earlier = undefined) {
       Linking: { sendIntent: async (action) => { call('intent', action); } },
     },
   };
+  /** Installing also counts what reaches the package, and that it is loaded only then. */
+  world.installNotifications = () => {
+    world.hasNotifications = true;
+    Object.defineProperty(modules, 'expo-notifications', { configurable: true, get: () => {
+      call('notifications.load');
+      return {
+        AndroidImportance: { DEFAULT: 5 },
+        setNotificationHandler: () => { call('setHandler'); },
+        requestPermissionsAsync: async (...args) => { call('notifications.request', ...args); return { granted: false }; },
+        setNotificationChannelAsync: async (...args) => { call('channel', ...args); return null; },
+        scheduleNotificationAsync: async (request) => { call('schedule', request); if (world.hangs) await new Promise(() => {}); return request.identifier; },
+      };
+    } });
+  };
   world.modules = modules;
   const directory = path.join(__dirname, '../build/src/expo');
   for (const key of Object.keys(require.cache)) if (key.startsWith(directory)) delete require.cache[key];
   const original = Module._load;
-  Module._load = function (name, ...rest) { return modules[name] ?? original.call(this, name, ...rest); };
-  try {
-    world.engine = require('../build/src/expo/engine.js').createExpoEngine();
-  } finally {
-    Module._load = original;
-  }
+  /** Runs `task` as in an app that has only the stub packages. */
+  world.inApp = (task) => {
+    Module._load = function (name, ...rest) {
+      if (name === 'expo-notifications' && !(name in modules)) throw new Error(`Cannot find module '${name}'`);
+      return modules[name] ?? original.call(this, name, ...rest);
+    };
+    try {
+      return task();
+    } finally {
+      Module._load = original;
+    }
+  };
+  world.engine = world.inApp(() => require('../build/src/expo/engine.js').createExpoEngine());
   world.events = [];
   world.handler = async (event) => { world.events.push(event); };
   world.engine.setEventHandler((event) => world.handler(event));
@@ -625,4 +647,96 @@ test('logs carry the package prefix', (t) => {
   engine.log('info', 'fine');
   assert.deepEqual(error.mock.calls[0].arguments, ['[locoray] bad']);
   assert.deepEqual(log.mock.calls[0].arguments, ['[locoray] fine']);
+});
+
+const note = { title: 'Locoray debug: moving', text: 'text', replaces: null };
+
+test('debug notifications: the package is loaded with the first one only, and no handler is set', async () => {
+  const world = load('ios');
+  world.installNotifications();
+  await world.engine.startPositions(moving);
+  assert.ok(!world.calls.some(([name]) => name === 'notifications.load'));
+  world.calls.length = 0;
+  await world.inApp(() => world.engine.notify(note));
+  await world.inApp(() => world.engine.notify(note));
+  assert.deepEqual(world.calls.map(([name]) => name), ['notifications.load', 'schedule', 'schedule']);
+  const [first, second] = world.calls.slice(1).map(([, request]) => request);
+  assert.deepEqual({ ...first, identifier: '' },
+    { identifier: '', content: { title: note.title, body: 'text', sound: false, interruptionLevel: 'active' }, trigger: null });
+  assert.notEqual(first.identifier, second.identifier);
+  for (const { identifier } of [first, second]) assert.match(identifier, /^locoray-debug-/);
+});
+
+test('debug notifications that replace each other share an identifier and stay quiet', async () => {
+  const world = load('ios');
+  world.installNotifications();
+  for (const text of ['1', '2']) await world.inApp(() => world.engine.notify({ ...note, text, replaces: 'position' }));
+  const requests = world.calls.filter(([name]) => name === 'schedule').map(([, request]) => request);
+  assert.deepEqual(requests.map(({ identifier }) => identifier), ['locoray-debug-position', 'locoray-debug-position']);
+  assert.equal(requests[1].content.interruptionLevel, 'passive');
+});
+
+test('Android posts to a silent channel of its own, created once, and again after a failure', async () => {
+  const world = load();
+  world.installNotifications();
+  world.fail.channel = new Error('not yet');
+  await assert.rejects(world.inApp(() => world.engine.notify(note)), /not yet/);
+  delete world.fail.channel;
+  world.calls.length = 0;
+  await world.engine.notify(note);
+  await world.engine.notify(note);
+  assert.deepEqual(world.calls.map(([name]) => name), ['channel', 'schedule', 'schedule']);
+  const [, id, channel] = world.calls[0];
+  assert.deepEqual(channel, { name: 'Locoray debug', importance: 5, sound: null, enableVibrate: false, showBadge: false });
+  assert.deepEqual(world.calls[1][1].trigger, { channelId: id });
+});
+
+test('without expo-notifications, or without its native part, one error says what to install', async (t) => {
+  const error = t.mock.method(console, 'error', () => {});
+  for (const installed of [false, true]) {
+    error.mock.resetCalls();
+    const world = load('ios');
+    if (installed) { world.installNotifications(); world.hasNotifications = false; } else world.hasNotifications = true;
+    await world.inApp(() => world.engine.notify(note));
+    await world.inApp(() => world.engine.notify(note));
+    await world.inApp(() => world.engine.requestPermission('debugNotifications'));
+    assert.equal(error.mock.callCount(), 1);
+    assert.match(error.mock.calls[0].arguments[0], /bunx expo install expo-notifications/);
+    assert.deepEqual(world.calls, [], 'a package without its native part is not loaded');
+  }
+});
+
+test('a debug notification that hangs is given up after three seconds', async (t) => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  t.after(() => mock.timers.reset());
+  const world = load('ios');
+  world.installNotifications();
+  world.hangs = true;
+  const result = assert.rejects(world.inApp(() => world.engine.notify(note)), /3 seconds/);
+  await pass(3000);
+  await result;
+});
+
+test('the debug permission: Expo location on Android, expo-notifications on iOS, nobody in the background', async () => {
+  for (const [platform, expected] of [
+    ['android', [['requestNotifications']]], ['ios', [['notifications.load'], ['notifications.request']]],
+  ]) {
+    const world = load(platform);
+    world.installNotifications();
+    await world.inApp(() => world.engine.requestPermission('debugNotifications'));
+    assert.deepEqual(world.calls, expected);
+    world.calls.length = 0;
+    world.modules['react-native'].AppState.currentState = 'background';
+    await world.inApp(() => world.engine.requestPermission('debugNotifications'));
+    assert.deepEqual(world.calls, []);
+  }
+});
+
+test('the engine knows a development build, also when __DEV__ does not exist', (t) => {
+  t.after(() => { delete globalThis.__DEV__; });
+  assert.equal(load().engine.isDevelopment, false);
+  for (const value of [true, false]) {
+    globalThis.__DEV__ = value;
+    assert.equal(load().engine.isDevelopment, value);
+  }
 });
