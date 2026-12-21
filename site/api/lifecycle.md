@@ -54,7 +54,7 @@ stop(): Promise<State>
 
 Turns tracking off: no positions, no heartbeat, no restart on boot. Stored locations, the odometer and your geofence definitions are kept. Geofences are not monitored until the next `start()`.
 
-`stop()` rejects when the new state could not be saved. Position delivery has been stopped even then, but call it again, because a later start of the app may still find tracking switched on.
+`stop()` rejects when the stored state could not be read or saved. Locoray stops position delivery even then, but call it again, because a later start of the app may still find tracking switched on.
 
 ## getState
 

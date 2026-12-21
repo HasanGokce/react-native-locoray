@@ -40,4 +40,4 @@ Deletes all stored locations.
 
 ## Damaged database
 
-When SQLite reports that the database file is damaged, Locoray replaces it with an empty one and logs an error, because it could not work again otherwise. The stored locations are lost. If this happens while the app starts, the config, the geofences and the tracking state are lost too: tracking is off until your app calls [`ready()`](./lifecycle#ready) and [`start()`](./lifecycle#start) again.
+When SQLite reports that the database file is damaged, Locoray replaces it with an empty one and logs an error, because it could not work again otherwise. The stored locations are lost. The config, the geofences and the tracking state can be lost too. Tracking is then off after the next start of the app, until it calls [`ready()`](./lifecycle#ready) and [`start()`](./lifecycle#start) and adds its geofences again.
