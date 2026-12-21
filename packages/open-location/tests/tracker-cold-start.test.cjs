@@ -160,6 +160,18 @@ test('a failed read fails that call only and is retried', async () => {
   assert.equal((await state(later)).enabled, true);
 });
 
+test('a stored state from before late fixes were handled counts as damaged', async () => {
+  const { device } = await tracking();
+  const old = JSON.parse(device.state);
+  delete old.tracking.motion.trail;
+  delete old.tracking.motion.streamAt;
+  device.state = JSON.stringify(old);
+  const later = open(device);
+  await later.go(500);
+  assert.equal(device.delivery, null);
+  await assert.rejects(later.locoray.getState(), hasCode('not-ready'));
+});
+
 for (const [name, content] of [
   ['unreadable', 'not json'],
   ['newer', JSON.stringify({ version: 99 })],
@@ -222,4 +234,66 @@ test('the retry limit of a failing registration survives a restart', async () =>
   assert.equal(later.called('startPositions').length, 0);
   await later.go(1, MINUTE);
   assert.equal(later.called('startPositions').length, 1);
+});
+
+test('a kill between registering the region and saving the state does not lose the next exit', async () => {
+  const app = await tracking({ platform: 'ios' });
+  const { setRegions, store } = app.engine;
+  app.engine.setRegions = async (...args) => {
+    await setRegions(...args);
+    store.writeState = async () => { throw new Error('killed'); };
+  };
+  await app.go(160);
+  const [region] = app.device.regions.internal;
+  const later = open(app.device, { platform: 'ios', headless: true });
+  later.engine.advance(HOUR);
+  later.engine.positions.push(later.fix(900));
+  await later.engine.emit({
+    type: 'geofence', group: 'internal', identifier: region.identifier, inside: false, timestamp: later.engine.now(),
+  });
+  assert.deepEqual(later.names(), ['location']);
+  assert.equal(later.device.regions.internal[0].longitude, later.fix(900).coords.longitude);
+});
+
+/** Tracking on the device, in a new process that cannot read the state until `heal`. */
+async function unreadable() {
+  const { device } = await tracking();
+  const app = open(device);
+  const { readState } = app.engine.store;
+  app.engine.store.readState = async () => { throw new Error('disk image is malformed'); };
+  return { ...app, heal: () => { app.engine.store.readState = readState; } };
+}
+
+test('stop stops the OS although the state cannot be read, and is remembered', async () => {
+  const app = await unreadable();
+  await assert.rejects(app.locoray.stop(), /malformed/);
+  const { device } = app;
+  assert.deepEqual([device.delivery, device.session, device.activity, device.wakeAt], [null, null, false, null]);
+  for (let i = 0; i < 5; i += 1) await app.go(i * 100);
+  assert.deepEqual([device.delivery, app.called('startPositions').length], [null, 0]);
+  app.heal();
+  await app.go(900);
+  assert.deepEqual(await state(app), { enabled: false, isMoving: false });
+  assert.deepEqual(app.events, [{ name: 'enabledchange', params: false }]);
+  assert.deepEqual([device.delivery, app.rows().length], [null, 1]);
+  assert.equal((await state(open(device))).enabled, false);
+});
+
+test('an OS stop that fails while the state cannot be read is tried again', async () => {
+  const app = await unreadable();
+  app.engine.failNext('stopPositions');
+  await assert.rejects(app.locoray.stop(), /malformed/);
+  assert.notEqual(app.device.delivery, null);
+  await app.go(1, MINUTE);
+  assert.equal(app.device.delivery, null);
+});
+
+test('a later start cancels the remembered stop and registers everything again', async () => {
+  const app = await unreadable();
+  await assert.rejects(app.locoray.stop(), /malformed/);
+  app.heal();
+  assert.equal((await app.locoray.start()).enabled, true);
+  assert.deepEqual(app.events, []);
+  assert.equal(app.device.delivery.pace, 'moving');
+  assert.equal(app.device.activity, true);
 });

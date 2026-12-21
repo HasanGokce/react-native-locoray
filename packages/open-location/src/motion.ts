@@ -18,6 +18,14 @@ export interface MotionSettings {
   stationaryRadius: number;
 }
 
+export type RecordedPoint = Point & { timestamp: number };
+
+/**
+ * `stream`: delivered by the OS on its own, on Android in batches that are minutes late.
+ * `requested`: asked for by Locoray, so it can overtake stream fixes that are older.
+ */
+export type FixSource = 'stream' | 'requested';
+
 export interface MotionState {
   isMoving: boolean;
   /** When movement was last seen, or when `setPace` last chose the state. */
@@ -28,7 +36,13 @@ export interface MotionState {
   seen: Point | null;
   /** Timestamp of the last fix that changed the state. */
   fixAt: number | null;
-  recorded: (Point & { timestamp: number }) | null;
+  /** Stream fixes up to this time have been handled; a late fix must be newer. */
+  streamAt: number;
+  /**
+   * Recorded points in time order, back to the last one a late fix can follow. The last is
+   * the baseline of the distance filter and the odometer.
+   */
+  trail: readonly RecordedPoint[];
 }
 
 export interface MotionStep {
@@ -37,11 +51,20 @@ export interface MotionStep {
   record: boolean;
   /** The new `isMoving`, or `null` when it did not change. */
   change: boolean | null;
+  /** Set when the recorded position is late: it belongs before points recorded earlier. */
+  late?: {
+    /** What it adds to the length of the recorded path, in metres. */
+    detour: number;
+    /** Length of the path from this position to the last recorded one, in metres. */
+    remaining: number;
+  };
 }
 
 const MINUTE_MS = 60_000;
 const MOVEMENT_M = 25;
 const MIN_ACTIVITY_CONFIDENCE = 60;
+/** Only positions requested between two batches add up, so this is rarely reached. */
+const MAX_TRAIL = 50;
 const MOVING_ACTIVITIES: readonly ActivityType[] =
   ['walking', 'on_foot', 'running', 'on_bicycle', 'in_vehicle'];
 
@@ -65,6 +88,63 @@ const latest = (stored: number, at: number) =>
 
 const unchanged = (state: MotionState): MotionStep => ({ state, record: false, change: null });
 
+const pathLength = (points: readonly Point[]) => points.reduce((sum, point, index) => {
+  const previous = points[index - 1];
+  return previous === undefined ? sum : sum + distanceBetween(previous, point);
+}, 0);
+
+/** Puts a recorded point in its place and forgets what no late fix can need. */
+function withRecord(state: MotionState, point: RecordedPoint): MotionState {
+  const trail = [
+    ...state.trail.filter(({ timestamp }) => timestamp < point.timestamp),
+    point,
+    ...state.trail.filter(({ timestamp }) => timestamp > point.timestamp),
+  ];
+  const handled = trail.filter(({ timestamp }) => timestamp <= state.streamAt).length;
+  const kept = trail.slice(Math.max(0, handled - 1, trail.length - MAX_TRAIL));
+  // Before a point that was cut off, a late fix would no longer find its neighbours.
+  const isCut = trail.length - Math.max(0, handled - 1) > MAX_TRAIL;
+  const streamAt = isCut ? Math.max(state.streamAt, kept[0]?.timestamp ?? 0) : state.streamAt;
+  return { ...state, trail: kept, streamAt };
+}
+
+/** The stored times come from a wrong clock: only the last recorded place is still true. */
+function withClockCorrected(state: MotionState, at: number): MotionState {
+  const last = lastRecorded(state);
+  return { ...state, streamAt: at, trail: last === null ? [] : [{ ...last, timestamp: at - 1 }] };
+}
+
+const newestFix = (state: MotionState) =>
+  Math.max(state.fixAt ?? -Infinity, lastRecorded(state)?.timestamp ?? -Infinity);
+
+const passesFilter = (from: Point | null, point: Point, accuracy: number, distanceFilter: number) =>
+  from === null || distanceFilter === 0 || distanceBetween(from, point) >= Math.max(distanceFilter, accuracy);
+
+/**
+ * A stream fix that a newer position has overtaken. It can fill a gap in the recorded path,
+ * but it says nothing about what the device does now.
+ */
+function onLateFix(state: MotionState, point: RecordedPoint, accuracy: number, distanceFilter: number): MotionStep {
+  const { timestamp } = point;
+  if (timestamp <= state.streamAt || state.trail.some((other) => other.timestamp === timestamp)) return unchanged(state);
+  const previous = state.trail.filter((other) => other.timestamp < timestamp).at(-1) ?? null;
+  const following = state.trail.filter((other) => other.timestamp > timestamp);
+  // While stationary only the way to the stop is of interest, not the wandering after it.
+  if (following.length === 0 && !state.isMoving) return unchanged(state);
+  if (!passesFilter(previous, point, accuracy, distanceFilter)) return unchanged(state);
+  const around = previous === null ? following : [previous, ...following];
+  const through = previous === null ? [point, ...following] : [previous, point, ...following];
+  return {
+    state: withRecord({ ...state, streamAt: timestamp }, point),
+    record: true,
+    change: null,
+    late: {
+      detour: Math.max(0, pathLength(through) - pathLength(around)),
+      remaining: pathLength([point, ...following]),
+    },
+  };
+}
+
 /** Movement without a position: a moving activity or a region exit. */
 function movementAt(state: MotionState, at: number): MotionStep {
   if (!state.isMoving) {
@@ -76,31 +156,40 @@ function movementAt(state: MotionState, at: number): MotionStep {
 
 /** Moving, nothing seen yet. */
 export function startMotion(now: number): MotionState {
-  return { isMoving: true, movedAt: now, anchor: null, seen: null, fixAt: null, recorded: null };
+  return { isMoving: true, movedAt: now, anchor: null, seen: null, fixAt: null, streamAt: now, trail: [] };
 }
 
 export function onPosition(
-  state: MotionState, position: EnginePosition, settings: MotionSettings,
+  stored: MotionState, position: EnginePosition, settings: MotionSettings, source: FixSource = 'stream',
 ): MotionStep {
   const { timestamp } = position;
-  const corrected = state.fixAt !== null && isAheadOfClock(state.fixAt, timestamp);
-  if (state.fixAt !== null && timestamp <= state.fixAt && !corrected) return unchanged(state);
-
   const point = pointOf(position);
   const accuracy = accuracyOf(position);
   const recorded = { ...point, timestamp };
+  const newest = newestFix(stored);
+  const corrected = isAheadOfClock(newest, timestamp);
+  if (!corrected) {
+    if (source === 'stream' && timestamp <= newest) {
+      return onLateFix(stored, recorded, accuracy, settings.distanceFilter);
+    }
+    if (stored.fixAt !== null && timestamp <= stored.fixAt) return unchanged(stored);
+  }
+  const state = corrected ? withClockCorrected(stored, timestamp) : stored;
+  // On iOS a fix comes every second. One that changes nothing else is not worth a new state:
+  // if it comes again it is measured from the same point and still changes nothing.
+  const streamAt = source === 'stream' ? timestamp : state.streamAt;
 
   if (!state.isMoving) {
     if (state.anchor === null) {
-      return unchanged({ ...state, anchor: point, seen: point, fixAt: timestamp });
+      return unchanged({ ...state, streamAt, anchor: point, seen: point, fixAt: timestamp });
     }
     if (distanceBetween(state.anchor, point) - accuracy <= settings.stationaryRadius) {
-      return unchanged(corrected ? { ...state, fixAt: timestamp } : state);
+      return unchanged(corrected ? { ...state, fixAt: timestamp } : stored);
     }
     return {
-      state: {
-        isMoving: true, movedAt: timestamp, anchor: point, seen: point, fixAt: timestamp, recorded,
-      },
+      state: withRecord({
+        ...state, streamAt, isMoving: true, movedAt: timestamp, anchor: point, seen: point, fixAt: timestamp,
+      }, recorded),
       record: true,
       change: true,
     };
@@ -112,6 +201,7 @@ export function onPosition(
   const startedAt = corrected ? Math.min(state.movedAt, timestamp) : state.movedAt;
   const next: MotionState = {
     ...state,
+    streamAt,
     movedAt: moved ? latest(startedAt, timestamp) : startedAt,
     anchor: moved || state.anchor === null ? point : state.anchor,
     seen: point,
@@ -123,14 +213,16 @@ export function onPosition(
     return { state: { ...next, isMoving: false, anchor: point }, record: false, change: false };
   }
 
-  const record = state.recorded === null
-    || settings.distanceFilter === 0
-    || distanceBetween(state.recorded, point) >= Math.max(settings.distanceFilter, accuracy);
-  if (record) return { state: { ...next, recorded }, record: true, change: null };
+  const last = lastRecorded(state);
+  // A requested fix may be the last recorded one itself, seen here only for its movement.
+  const isNewer = last === null || timestamp > last.timestamp;
+  if (isNewer && passesFilter(last, point, accuracy, settings.distanceFilter)) {
+    return { state: withRecord(next, recorded), record: true, change: null };
+  }
 
   const worthSaving = moved || corrected || state.anchor === null
     || state.seen === null || distanceBetween(state.seen, point) >= MOVEMENT_M;
-  return unchanged(worthSaving ? next : state);
+  return unchanged(worthSaving ? next : stored);
 }
 
 export function onActivity(
@@ -186,14 +278,21 @@ export function setPace(
   };
 }
 
-/** The caller recorded this position itself: a motion change or `getCurrentPosition`. */
+/**
+ * The caller recorded this position itself: a motion change or `getCurrentPosition`. The
+ * baseline never moves back to an older position.
+ */
 export function markRecorded(state: MotionState, position: EnginePosition): MotionState {
-  return { ...state, recorded: { ...pointOf(position), timestamp: position.timestamp } };
+  const { timestamp } = position;
+  const last = lastRecorded(state)?.timestamp ?? -Infinity;
+  if (isAheadOfClock(last, timestamp)) state = withClockCorrected(state, timestamp);
+  else if (timestamp < last) return state;
+  return withRecord(state, { ...pointOf(position), timestamp });
 }
 
 /** The baseline of the distance filter and the odometer. */
-export function lastRecorded(state: MotionState): (Point & { timestamp: number }) | null {
-  return state.recorded;
+export function lastRecorded(state: MotionState): RecordedPoint | null {
+  return state.trail.at(-1) ?? null;
 }
 
 /** When `onTick` switches to stationary; `null` while stationary. */

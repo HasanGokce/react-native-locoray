@@ -211,15 +211,35 @@ test('iOS keeps the internal region around the last fix while moving', async () 
   assert.equal(second.longitude, app.fix(160).coords.longitude);
 });
 
-test('exits of an older internal region and entries are ignored', async () => {
+test('an entry of the internal region is ignored', async () => {
   const app = await parked({ platform: 'ios' });
-  const [old] = app.device.regions.internal;
-  await app.go(100);
-  await app.locoray.changePace(false);
-  app.forget();
-  await cross(app.engine, old.identifier, false, 'internal');
   await cross(app.engine, app.device.regions.internal[0].identifier, true, 'internal');
+  await cross(app.engine, 'another', true, 'internal');
   assert.deepEqual([app.events, app.engine.calls], [[], []]);
+});
+
+for (const platform of ['ios', 'android']) {
+  test(`${platform}: exits of an unknown internal region renew it at most once a minute, without moving`, async () => {
+    const app = await parked({ platform });
+    const [before] = app.device.regions.internal;
+    app.engine.advance(2 * MINUTE);
+    app.engine.positions.push(app.fix(20));
+    for (let i = 0; i < 10; i += 1) await cross(app.engine, 'another', false, 'internal');
+    assert.equal(app.called('setRegions').length, 1);
+    assert.notEqual(app.device.regions.internal[0].identifier, before.identifier);
+    assert.equal(app.device.regions.internal[0].longitude, before.longitude);
+    assert.deepEqual(app.events, []);
+    assert.equal((await app.locoray.getState()).isMoving, false);
+  });
+}
+
+test('the exit of an unknown internal region finds out that the device has left', async () => {
+  const app = await parked({ platform: 'ios' });
+  app.engine.advance(2 * MINUTE);
+  app.engine.positions.push(app.fix(900));
+  await cross(app.engine, 'another', false, 'internal');
+  assert.deepEqual(app.names(), ['location', 'motionchange']);
+  assert.equal(app.device.regions.internal[0].longitude, app.fix(900).coords.longitude);
 });
 
 test('an iOS exit while moving records the new position and registers a new region', async () => {
@@ -304,7 +324,7 @@ test('the heartbeat fires on its wake with a fresh position and is scheduled aga
   assert.deepEqual([location.event, location.isMoving, app.east(location)], ['heartbeat', false, 10]);
   assert.deepEqual(beat, { location });
   assert.equal(await app.locoray.getOdometer(), odometer);
-  assert.equal(app.called('getPosition')[0].args[0].timeoutMs, 20 * SECOND);
+  assert.equal(app.called('getPosition')[0].args[0].timeoutMs, 10 * SECOND);
   assert.equal(app.device.wakeAt, app.engine.now() + 900 * SECOND);
 });
 
@@ -421,14 +441,46 @@ test('powersavechange fires on change only', async () => {
   assert.deepEqual(app.events.map((event) => event.params), [true, false]);
 });
 
-test('an error marks positions as lost; they are registered again at most once a minute', async () => {
+test('lost positions are registered again at most once a minute', async () => {
   const app = await tracking();
-  const fail = () => app.engine.emit({ type: 'error', source: 'position', message: 'lost' });
+  const fail = () => {
+    app.device.delivery = null;
+    return app.engine.emit({ type: 'error', source: 'position', message: 'lost' });
+  };
   for (let i = 0; i < 10; i += 1) { app.engine.advance(SECOND); await fail(); }
   assert.equal(app.called('startPositions').length, 1);
-  app.engine.advance(MINUTE);
-  await app.engine.emit({ type: 'wake' });
+  assert.equal(app.device.wakeAt <= app.engine.now() + MINUTE, true, 'the retry has a wake');
+  await app.engine.fireWake();
   assert.equal(app.called('startPositions').length, 2);
+});
+
+test('a position error while delivery goes on restarts it at most every 15 minutes', async () => {
+  const app = await parked();
+  for (let i = 0; i < 40; i += 1) {
+    app.engine.advance(MINUTE);
+    await app.engine.emit({ type: 'error', source: 'position', message: 'no signal' });
+  }
+  assert.equal(app.called('startPositions').length, 3);
+  await app.locoray.changePace(true);
+  assert.equal(app.device.delivery.pace, 'moving', 'another request is not held back');
+});
+
+test('a geofence error reads the provider', async () => {
+  const app = await tracking();
+  app.device.provider = off;
+  await app.engine.emit({ type: 'error', source: 'geofence', message: 'not available' });
+  assert.deepEqual(app.events, [{ name: 'providerchange', params: off }]);
+  assert.equal(app.device.delivery, null);
+});
+
+test('a held registration is retried by a wake of its own', async () => {
+  const app = await parked();
+  app.engine.failNext('startSession');
+  await app.locoray.setConfig({ notification: { title: 'new', text: 'text' } });
+  assert.equal(app.device.wakeAt, app.engine.now() + MINUTE);
+  await app.engine.fireWake();
+  assert.equal(app.device.session.notification.title, 'new');
+  assert.equal(app.device.wakeAt > app.engine.now() + MINUTE, true, 'then the wake is the heartbeat again');
 });
 
 test('a failed registration is tried again at most once a minute', async () => {
