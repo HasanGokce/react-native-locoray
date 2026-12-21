@@ -6,7 +6,7 @@ import { AppState, Button, FlatList, SafeAreaView, StyleSheet, Text, View } from
 
 import { clear, read } from './src/log';
 import { summarize, type LogRow, type Summary } from './src/summary.cjs';
-import { isStarted, start, stop } from './src/tracking';
+import { isStarted, start, stop, type ProofProfile } from './src/tracking';
 
 const VISIBLE_ROWS = 50;
 const ALL_ROWS = 5000;
@@ -17,6 +17,7 @@ const line = (row: LogRow) => `${clock(row.ts)} ${row.source} ${row.appState} ${
 export default function App() {
   const [tracking, setTracking] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [profile, setProfile] = useState<ProofProfile>('default');
   const [reason, setReason] = useState<string | null>(null);
   const [rows, setRows] = useState<LogRow[]>([]);
   const [summary, setSummary] = useState<Summary>(() => summarize([], Date.now()));
@@ -49,7 +50,7 @@ export default function App() {
       if (tracking) {
         await stop();
       } else {
-        const result = await start();
+        const result = await start(profile);
         if (!result.ok) setReason(result.reason);
       }
     } catch (error) {
@@ -77,6 +78,11 @@ export default function App() {
         <Button title="Clear" onPress={() => { clear(); void refresh(); }} />
         <Button title="Export" onPress={exportLog} />
       </View>
+      <Button
+        title={`Profile: ${profile} (tap to change)`}
+        onPress={() => setProfile(profile === 'default' ? 'lowPower' : 'default')}
+        disabled={tracking || busy}
+      />
       <View style={styles.summary}>
         <Text>Rows: {summary.total}</Text>
         <Text>Positions: {summary.bySource.position ?? 0}</Text>

@@ -6,7 +6,9 @@ import { append } from './log';
 import { MOTION_TASK } from './tasks';
 
 const GEOFENCE_RADIUS_M = 150;
-const locationUpdates = new LocationUpdatesHandle().withProfile(LocationProfile.LOW_POWER);
+const locationUpdates = new LocationUpdatesHandle();
+
+export type ProofProfile = 'lowPower' | 'default';
 const geofencing = new GeofencingHandle();
 
 export type StartResult =
@@ -28,7 +30,7 @@ async function optional(label: string, step: () => Promise<unknown>): Promise<vo
   }
 }
 
-export async function start(): Promise<StartResult> {
+export async function start(profile: ProofProfile): Promise<StartResult> {
   const foreground = await Location.requestForegroundPermissions();
   if (!foreground.granted) return refuse('foreground-denied');
   const background = await Location.requestBackgroundPermissions();
@@ -50,8 +52,9 @@ export async function start(): Promise<StartResult> {
     );
   }
 
+  locationUpdates.withProfile(profile === 'lowPower' ? LocationProfile.LOW_POWER : LocationProfile.DEFAULT);
   await locationUpdates.start();
-  append({ source: 'ui', detail: 'position delivery: started' });
+  append({ source: 'ui', detail: `position delivery: started (${profile} profile)` });
 
   await optional('geofence', async () => {
     const position = await Location.getPosition();

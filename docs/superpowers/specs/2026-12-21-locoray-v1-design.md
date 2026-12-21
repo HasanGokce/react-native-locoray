@@ -54,6 +54,13 @@ is built on top of that instead of maintaining its own location engines.
   position delivery and geofence events.
 - The package manager is Bun. The repo works test-first (`docs/TDD.md`).
 
+- Found on 2026-12-21 (simulator and Expo's iOS source): on iOS, Expo's position delivery
+  has only two useful rates. The default profile delivers about one position per second
+  in the background; the low-power profile uses a 3000 m distance filter and is the only
+  one that adds significant-change relaunch. `distanceFilter`, the stationary switch and
+  the heartbeat are therefore Locoray's job, on top of these two modes. Battery cost of
+  the default profile is unmeasured.
+
 ## Approaches
 
 1. **Build on Expo's new location API (chosen).** Locoray is mostly TypeScript over
