@@ -1,6 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import type { EngineStore } from '../engine.js';
 import type { Location } from '../types.js';
+import { messageOf } from './async.js';
 
 /** The part of `expo-sqlite` the store uses. */
 export type StoreDatabase = Pick<
@@ -46,8 +47,28 @@ function readRecord(record: string): Location[] {
   }
 }
 
-export function createExpoStore(open: () => Promise<StoreDatabase>): EngineStore {
+/**
+ * Whether SQLite reported SQLITE_CORRUPT (11) or SQLITE_NOTADB (26). Expo passes on only text:
+ * `Error code <code>: ...` for prepared statements, SQLite's bare message for `execAsync`, both
+ * possibly after a `Caused by: `. A code decides alone; its low byte is the primary code.
+ */
+function isDamage(error: unknown): boolean {
+  const message = messageOf(error);
+  const code = /(?:^|: )Error code (\d+)/.exec(message)?.[1];
+  if (code !== undefined) return [11, 26].includes(Number(code) & 0xff);
+  return /(?:^|: )(?:database disk image is malformed$|file is not a database$|malformed database schema \()/.test(message);
+}
+
+/**
+ * `remove` deletes the closed database. That loses every stored location, so it happens only when
+ * SQLite says that the file is damaged, and at most once. `logError` is told about it.
+ */
+export function createExpoStore(
+  open: () => Promise<StoreDatabase>, remove: () => Promise<void>, logError: (message: string) => void,
+): EngineStore {
   let database: Promise<StoreDatabase> | undefined;
+  const active = new Set<Promise<unknown>>();
+  let recovery: Promise<void> | undefined;
 
   const openAndPrepare = async (): Promise<StoreDatabase> => {
     const db = await open();
@@ -68,52 +89,84 @@ export function createExpoStore(open: () => Promise<StoreDatabase>): EngineStore
     return database;
   };
 
+  /** Never rejects: when it fails, the calls that run again report the damage themselves. */
+  const recover = async (): Promise<void> => {
+    // Closing would break the calls that still use the database. New calls wait for the recovery.
+    await Promise.allSettled(active);
+    try {
+      const damaged = await database;
+      database = undefined;
+      await damaged?.closeAsync();
+      await remove();
+      logError('the location database was damaged and is replaced by an empty one');
+    } catch (error) {
+      logError(`the damaged location database could not be replaced: ${messageOf(error)}`);
+    }
+  };
+  const run = async <T>(query: (db: StoreDatabase) => Promise<T>): Promise<T> => {
+    const recovered = recovery;
+    // Without a recovery nothing may be awaited before the call is in `active`.
+    if (recovered) await recovered;
+    const attempt = use().then(query);
+    active.add(attempt);
+    try {
+      return await attempt;
+    } catch (error) {
+      if (recovered || !isDamage(error)) throw error;
+    } finally {
+      active.delete(attempt);
+    }
+    recovery ??= recover();
+    return run(query);
+  };
+
   return {
     async insertLocation(location) {
-      await (await use()).runAsync(
+      await run((db) => db.runAsync(
         'INSERT INTO locations (uuid, timestamp, record) VALUES (?, ?, ?)',
         [location.uuid, location.timestamp, JSON.stringify(location)],
-      );
+      ));
     },
     async listLocations({ since, limit }) {
       const order = 'ORDER BY timestamp DESC, seq DESC LIMIT ?';
       // SQLite reads a negative limit as no limit.
       const maximum = limit ?? -1;
-      const db = await use();
-      const rows = since === undefined
-        ? await db.getAllAsync<{ record: string }>(`SELECT record FROM locations ${order}`, [maximum])
-        : await db.getAllAsync<{ record: string }>(
-          `SELECT record FROM locations WHERE timestamp >= ? ${order}`, [since, maximum]);
+      const rows = await run((db) => (since === undefined
+        ? db.getAllAsync<{ record: string }>(`SELECT record FROM locations ${order}`, [maximum])
+        : db.getAllAsync<{ record: string }>(
+          `SELECT record FROM locations WHERE timestamp >= ? ${order}`, [since, maximum])));
       return rows.flatMap((row) => readRecord(row.record));
     },
     async countLocations() {
-      const row = await (await use()).getFirstAsync<{ total: number }>('SELECT COUNT(*) AS total FROM locations', []);
+      const row = await run((db) => (
+        db.getFirstAsync<{ total: number }>('SELECT COUNT(*) AS total FROM locations', [])));
       return row?.total ?? 0;
     },
     async deleteLocation(uuid) {
-      await (await use()).runAsync('DELETE FROM locations WHERE uuid = ?', [uuid]);
+      await run((db) => db.runAsync('DELETE FROM locations WHERE uuid = ?', [uuid]));
     },
     async deleteAllLocations() {
-      await (await use()).runAsync('DELETE FROM locations', []);
+      await run((db) => db.runAsync('DELETE FROM locations', []));
     },
     async pruneLocations({ olderThan, keep }) {
       // One statement, so it is atomic without a transaction that other calls could enter.
-      await (await use()).runAsync(
+      await run((db) => db.runAsync(
         `DELETE FROM locations WHERE seq NOT IN (
           SELECT seq FROM locations WHERE timestamp >= ? ORDER BY timestamp DESC, seq DESC LIMIT ?
         )`,
         [olderThan, keep],
-      );
+      ));
     },
     async readState() {
-      const row = await (await use()).getFirstAsync<{ value: string }>('SELECT value FROM state WHERE id = 1', []);
+      const row = await run((db) => (
+        db.getFirstAsync<{ value: string }>('SELECT value FROM state WHERE id = 1', [])));
       return row?.value ?? null;
     },
     async writeState(state) {
-      await (await use()).runAsync(
+      await run((db) => db.runAsync(
         'INSERT INTO state (id, value) VALUES (1, ?) ON CONFLICT (id) DO UPDATE SET value = excluded.value',
         [state],
-      );
+      ));
     },
   };
 }

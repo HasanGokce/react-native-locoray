@@ -1,4 +1,5 @@
 import { Location, LocationScope, LocationUpdatesHandle, type LocationProfile } from 'expo-location/next';
+import * as TaskManager from 'expo-task-manager';
 import type { DeliveryRequest, Engine } from '../engine.js';
 import { createQueue } from './async.js';
 import { profileFor, toPosition } from './mapping.js';
@@ -14,11 +15,16 @@ export function createDelivery(platform: Engine['platform'], emit: Emit): Delive
   // Stopping and starting are two steps, so overlapping calls must not mix.
   const inOrder = createQueue();
   let watcher: ReturnType<typeof Location.watchPosition> | undefined;
-  /** What the task was last started with by this process, while it is believed healthy. */
-  let running: LocationProfile | undefined;
+  /** The task reported an error since its last start, or since this process began. */
+  let broken = false;
+
+  /** The profile the task is registered with, also by an earlier process. */
+  const registeredProfile = async (): Promise<unknown> => {
+    if (!await updates.hasStarted()) return undefined;
+    return (await TaskManager.getTaskOptionsAsync<{ profile?: unknown } | null>(POSITION_TASK))?.profile;
+  };
 
   const stop = async () => {
-    running = undefined;
     watcher?.dispose();
     watcher = undefined;
     await updates.stop();
@@ -40,8 +46,9 @@ export function createDelivery(platform: Engine['platform'], emit: Emit): Delive
   const start = async (request: DeliveryRequest) => {
     const profile = profileFor(platform, request);
     // On iOS a restart from the background ends the background activity session, and a new one
-    // may not be granted there (unverified). Leave a healthy delivery alone.
-    if (platform === 'ios' && running === profile && await updates.hasStarted()) return;
+    // may not be granted there (unverified). Leave a healthy delivery alone, also one from an
+    // earlier process: Expo registers saved tasks again at launch, which starts their updates.
+    if (platform === 'ios' && !broken && await registeredProfile() === profile) return;
 
     // Expo applies a profile only when a delivery starts.
     await stop();
@@ -50,14 +57,14 @@ export function createDelivery(platform: Engine['platform'], emit: Emit): Delive
       watch(profile);
       return;
     }
+    broken = false;
     await updates.withProfile(profile).start();
-    running = profile;
   };
 
   return {
     startPositions: (request) => inOrder(() => start(request)),
     stopPositions: () => inOrder(stop),
     isDeliveringPositions: () => inOrder(async () => watcher !== undefined || await updates.hasStarted()),
-    failed: () => { running = undefined; },
+    failed: () => { broken = true; },
   };
 }

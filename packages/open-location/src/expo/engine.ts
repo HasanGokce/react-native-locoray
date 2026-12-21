@@ -1,6 +1,6 @@
 import * as Activity from 'expo-location';
 import { GeofencingHandle, Location } from 'expo-location/next';
-import { openDatabaseAsync } from 'expo-sqlite';
+import { deleteDatabaseAsync, openDatabaseAsync } from 'expo-sqlite';
 import { AppState, Linking, Platform } from 'react-native';
 import type { Engine, EngineEventHandler, RegionGroup, Support } from '../engine.js';
 import { messageOf } from './async.js';
@@ -12,6 +12,8 @@ import { createExpoStore } from './store.js';
 import { ACTIVITY_TASK, REGION_TASKS, defineTasks, type Emit } from './tasks.js';
 import { createUuid } from './uuid.js';
 import { createWake } from './wake.js';
+
+const DATABASE = 'locoray.db';
 
 const unsupported = (reason: string): Support<never> => ({ supported: false, reason });
 
@@ -50,7 +52,9 @@ export function createExpoEngine(): Engine {
 
   return {
     platform,
-    store: createExpoStore(() => openDatabaseAsync('locoray.db')),
+    store: createExpoStore(
+      () => openDatabaseAsync(DATABASE), () => deleteDatabaseAsync(DATABASE), (message) => log('error', message),
+    ),
 
     setEventHandler(next) {
       handler = next;

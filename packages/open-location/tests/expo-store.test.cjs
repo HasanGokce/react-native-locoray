@@ -124,3 +124,164 @@ test('an unreadable row is skipped', async (t) => {
   db.close();
   assert.deepEqual(await uuids(store), ['good']);
 });
+
+/**
+ * One file with the rules of expo-sqlite's native code: errors of prepared statements begin with
+ * the SQLite code, `execAsync` gives the bare message, iOS puts the failed function in front, and
+ * an open database cannot be deleted. `before` runs ahead of every use of a connection.
+ */
+function device(t) {
+  const name = file(t);
+  const world = { name, opens: 0, deletes: 0, logs: [], open: new Set(), before: async () => {} };
+  const native = (method, run) => async (...args) => {
+    await world.before(method, ...args);
+    try {
+      return await run(...args);
+    } catch (error) {
+      if (error.errcode === undefined) throw error;
+      const reason = method === 'execAsync' ? error.message : `Error code ${error.errcode}: ${error.message}`;
+      throw new Error(`Calling the '${method}' function has failed\n→ Caused by: ${reason}`);
+    }
+  };
+  const connect = async () => {
+    world.opens += 1;
+    const db = new DatabaseSync(name);
+    const plain = adapt(db);
+    const connection = Object.fromEntries(Object.entries(plain).map(([method, run]) => [method, native(method, run)]));
+    connection.withTransactionAsync = plain.withTransactionAsync;
+    connection.closeAsync = async () => { db.close(); world.open.delete(connection); };
+    world.open.add(connection);
+    return connection;
+  };
+  const remove = async () => {
+    world.deletes += 1;
+    if (world.open.size > 0) throw new Error('Unable to delete database that is currently open');
+    for (const suffix of ['', '-wal', '-shm']) fs.rmSync(name + suffix, { force: true });
+  };
+  world.store = () => createExpoStore(connect, remove, (message) => { world.logs.push(message); });
+  world.close = async () => { for (const connection of world.open) await connection.closeAsync(); };
+  return world;
+}
+
+/** Leaves the first page, with the schema, readable: the damage shows only in a later query. */
+async function damageRows(world) {
+  await world.store().insertLocation(location('old', 1));
+  await world.close();
+  const bytes = fs.readFileSync(world.name);
+  fs.writeFileSync(world.name, bytes.fill(0xff, 4096));
+  world.opens = 0;
+}
+const malformed = new Error('Error code 11: database disk image is malformed');
+
+test('a file that is not a database is replaced on opening, once for concurrent calls', async (t) => {
+  const world = device(t);
+  fs.writeFileSync(world.name, 'garbage '.repeat(2000));
+  const store = world.store();
+  await Promise.all([store.insertLocation(location('a', 1)), store.writeState('on'), store.countLocations()]);
+  assert.deepEqual(await uuids(store), ['a']);
+  assert.equal(await store.readState(), 'on');
+  assert.deepEqual([world.opens, world.deletes, world.open.size, world.logs.length], [2, 1, 1, 1]);
+});
+
+test('a damaged schema is replaced on opening', async (t) => {
+  const world = device(t);
+  await world.store().writeState('old');
+  await world.close();
+  const db = new DatabaseSync(world.name, { defensive: false });
+  db.exec("PRAGMA writable_schema = ON; UPDATE sqlite_schema SET rootpage = 999 WHERE name = 'locations'");
+  db.close();
+  assert.equal(await world.store().readState(), null);
+  assert.equal(world.deletes, 1);
+});
+
+test('damage that shows in a later query is replaced, and the failed calls run again', async (t) => {
+  const world = device(t);
+  await damageRows(world);
+  const store = world.store();
+  await Promise.all([store.insertLocation(location('a', 2)), store.writeState('on'), store.insertLocation(location('b', 3))]);
+  assert.deepEqual(await uuids(store), ['b', 'a']);
+  assert.equal(await store.readState(), 'on');
+  assert.deepEqual([world.opens, world.deletes, world.logs.length], [2, 1, 1]);
+  assert.doesNotMatch(world.logs[0], /latitude|\d/);
+});
+
+test('the damaged database is closed only after the calls that use it, and later calls wait', async (t) => {
+  const world = device(t);
+  const store = world.store();
+  await store.insertLocation(location('old', 1));
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  let failed = false;
+  world.before = async (method, sql) => {
+    if (sql.startsWith('SELECT COUNT')) await gate;
+    if (sql.startsWith('INSERT INTO state') && !failed) { failed = true; throw malformed; }
+  };
+  const slow = store.countLocations();
+  const write = store.writeState('on');
+  await new Promise(setImmediate);
+  const late = uuids(store);
+  await new Promise(setImmediate);
+  assert.deepEqual([world.open.size, world.opens, world.deletes], [1, 1, 0]);
+  release();
+  assert.equal(await slow, 1);
+  await write;
+  assert.deepEqual(await late, []);
+  assert.deepEqual([world.opens, world.deletes], [2, 1]);
+});
+
+test('lasting damage is replaced once, then reported to every call', async (t) => {
+  const world = device(t);
+  world.before = async (method, sql) => { if (sql.startsWith('SELECT')) throw malformed; };
+  const store = world.store();
+  await assert.rejects(store.countLocations(), /malformed/);
+  await assert.rejects(store.readState(), /malformed/);
+  assert.deepEqual([world.opens, world.deletes, world.logs.length], [2, 1, 1]);
+});
+
+test('a database that cannot be deleted is tried once, and the calls report the damage', async (t) => {
+  const world = device(t);
+  await damageRows(world);
+  const store = world.store();
+  world.open.add({ closeAsync: async () => {} });
+  await assert.rejects(store.countLocations(), /malformed/);
+  await assert.rejects(store.countLocations(), /malformed/);
+  assert.deepEqual([world.deletes, world.logs.length], [1, 1]);
+});
+
+test('no other error deletes the database', async (t) => {
+  const messages = [
+    'Error code 1: SQL logic error', 'Error code 3: access permission denied', 'Error code 5: database is locked',
+    'Error code 6: database table is locked', 'Error code 8: attempt to write a readonly database',
+    'Error code 10: disk I/O error', 'Error code 13: database or disk is full', 'Error code 14: unable to open database file',
+    'Error code 110: something new', 'Error code 1: database disk image is malformed', 'Error code 8458: disk I/O error',
+    'database is locked', 'disk I/O error', 'Could not open database', 'Access to closed resource', 'unknown',
+  ];
+  for (const message of messages) {
+    for (const start of ['PRAGMA journal_mode', 'SELECT COUNT']) {
+      const world = device(t);
+      const keeper = world.store();
+      await keeper.insertLocation(location('kept', 1));
+      await world.close();
+      let failures = 1;
+      world.before = async (method, sql) => { if (sql.startsWith(start) && failures-- > 0) throw new Error(message); };
+      const store = world.store();
+      await assert.rejects(store.countLocations(), { message });
+      assert.equal(await store.countLocations(), 1);
+      assert.deepEqual([world.deletes, world.logs], [0, []], message);
+    }
+  }
+});
+
+test('damage is recognised in every form the native code reports it', async (t) => {
+  for (const reason of ['Error code 11: malformed database schema (x)', 'Error code 26: file is not a database',
+    'Error code 779: database disk image is malformed', 'database disk image is malformed', 'file is not a database',
+    'malformed database schema (locations) - invalid rootpage']) {
+    for (const message of [reason, `Calling the 'execAsync' function has failed\n→ Caused by: ${reason}`]) {
+      const world = device(t);
+      let failures = 1;
+      world.before = async (method, sql) => { if (sql.startsWith('SELECT') && failures-- > 0) throw new Error(message); };
+      assert.equal(await world.store().countLocations(), 0);
+      assert.equal(world.deletes, 1, message);
+    }
+  }
+});
