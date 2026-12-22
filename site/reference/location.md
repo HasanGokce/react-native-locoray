@@ -21,6 +21,7 @@ The object delivered by [`onLocation`](../events/on-location) and returned by [`
 | `activity.confidence` | `number` | 0 to 100 |
 | `odometer` | `number` | Metres travelled since the last reset, up to this position |
 | `event` | `string \| null` | `motionchange`, `heartbeat`, `geofence`, or `null` for an ordinary position |
+| `trigger` | `string`, optional | Only on a `motionchange` to moving that Locoray noticed itself: `position`, `region` or `activity` |
 | `extras` | `object \| null` | Whatever was passed to `getCurrentPosition` |
 
 Fields the OS did not provide are `null`.

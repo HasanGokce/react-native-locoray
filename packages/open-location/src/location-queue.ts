@@ -1,5 +1,5 @@
 import type { EnginePosition, EngineStore } from './engine.js';
-import { LocorayError, type Activity, type Location, type LocationEvent, type LocationQuery } from './types.js';
+import { LocorayError, type Activity, type Location, type LocationEvent, type LocationQuery, type MotionTrigger } from './types.js';
 
 export interface Retention {
   maxRecords: number;
@@ -21,7 +21,7 @@ function copyExtras(extras: Record<string, unknown> | null | undefined): Record<
   }
 }
 
-/** Builds the stored record. Every key is present; nothing is shared with the inputs. */
+/** Builds the stored record. Every key but `trigger` is always present; nothing is shared with the inputs. */
 export function createLocation(input: {
   uuid: string;
   position: EnginePosition;
@@ -29,6 +29,7 @@ export function createLocation(input: {
   activity: Activity;
   odometer: number;
   event: LocationEvent | null;
+  trigger?: MotionTrigger | null;
   extras?: Record<string, unknown> | null;
 }): Location {
   const { coords } = input.position;
@@ -47,6 +48,7 @@ export function createLocation(input: {
     activity: { type: input.activity.type, confidence: input.activity.confidence },
     odometer: input.odometer,
     event: input.event,
+    ...(input.trigger ? { trigger: input.trigger } : {}),
     extras: copyExtras(input.extras),
   };
 }

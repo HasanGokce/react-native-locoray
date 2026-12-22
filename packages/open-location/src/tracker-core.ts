@@ -17,7 +17,8 @@ import {
 } from './tracker-registrations.js';
 import {
   LocorayError,
-  type Activity, type EventMap, type EventName, type Location, type LocationEvent, type LogLevel, type ProviderState,
+  type Activity, type EventMap, type EventName, type Location, type LocationEvent, type LogLevel, type MotionTrigger,
+  type ProviderState,
 } from './types.js';
 
 const SECOND_MS = 1000;
@@ -466,18 +467,20 @@ export class TrackerCore {
   /** `ahead`: how much of the odometer was travelled after this position, for a late one. */
   private async record(
     tracking: Tracking, position: EnginePosition, odometer: number, event: LocationEvent | null,
-    emit: (location: Location) => void, ahead = 0,
+    emit: (location: Location) => void, ahead = 0, trigger: MotionTrigger | null = null,
   ): Promise<void> {
     const location = createLocation({
       uuid: this.engine.createUuid(), position, isMoving: tracking.motion.isMoving,
-      activity: tracking.activity, odometer: Math.max(0, odometer - ahead), event,
+      activity: tracking.activity, odometer: Math.max(0, odometer - ahead), event, trigger,
     });
     const lastFix = newerFix(tracking.lastFix, position, this.engine.now());
     await this.store(location, { odometer, tracking: { ...tracking, lastFix } }, () => { emit(location); });
   }
 
   /** `tracking` already has the new motion state. */
-  private async switchMotion(tracking: Tracking, position: EnginePosition | null, odometer: number): Promise<void> {
+  private async switchMotion(
+    tracking: Tracking, position: EnginePosition | null, odometer: number, trigger: MotionTrigger | null = null,
+  ): Promise<void> {
     const { isMoving } = tracking.motion;
     const heartbeat = isMoving ? null
       : tracking.heartbeat ?? scheduleHeartbeat(this.engine.now(), this.current.config.heartbeatInterval);
@@ -488,18 +491,18 @@ export class TrackerCore {
     }
     const next = { ...tracking, heartbeat, changePending: false, motion: markRecorded(tracking.motion, position) };
     await this.record(next, position, odometer, 'motionchange', (location) => {
-      this.log('info', isMoving ? 'the device is moving' : 'the device is stationary');
+      this.log('info', isMoving ? `the device is moving${trigger ? ` (noticed by ${trigger})` : ''}` : 'the device is stationary');
       this.emit('location', location);
       this.emit('motionchange', { isMoving, location });
-    });
+    }, 0, isMoving ? trigger : null);
   }
 
   /** For a motion change that a position did not cause. `motion` is the new state. */
-  async changeMotion(motion: MotionState, position: EnginePosition | null): Promise<void> {
+  async changeMotion(motion: MotionState, position: EnginePosition | null, trigger: MotionTrigger | null = null): Promise<void> {
     const { tracking } = this.current;
     if (tracking === null) return;
     const odometer = position === null ? this.current.odometer : this.travelled(tracking.motion, position);
-    await this.switchMotion({ ...tracking, motion }, position, odometer);
+    await this.switchMotion({ ...tracking, motion }, position, odometer, trigger);
   }
 
   /** Lets a new moving state know the position it was recorded with. */
@@ -509,9 +512,9 @@ export class TrackerCore {
     return step.change === null ? step.state : motion;
   }
 
-  private async startMoving(motion: MotionState): Promise<void> {
+  private async startMoving(motion: MotionState, trigger: MotionTrigger): Promise<void> {
     const position = await this.findPosition(RECENT_FIX_MS, EVENT_POSITION_TIMEOUT_MS);
-    await this.changeMotion(this.withFix(motion, position, 'requested'), position);
+    await this.changeMotion(this.withFix(motion, position, 'requested'), position, trigger);
   }
 
   private async onPosition(position: EnginePosition, source: FixSource): Promise<void> {
@@ -524,7 +527,8 @@ export class TrackerCore {
       const { detour, remaining } = step.late;
       await this.record(next, position, this.current.odometer + detour, null, emit, remaining);
     } else if (step.change !== null || tracking.changePending) {
-      await this.switchMotion(next, position, this.travelled(tracking.motion, position));
+      // A pending change was noticed earlier, by something else.
+      await this.switchMotion(next, position, this.travelled(tracking.motion, position), step.change === true ? 'position' : null);
     } else if (step.record) {
       await this.record(next, position, this.travelled(tracking.motion, position), null, emit);
     } else {
@@ -659,7 +663,7 @@ export class TrackerCore {
       this.emit('activitychange', current);
     }
     const step = onActivity(before.motion, current, timestamp, this.motionSettings);
-    if (step.change === true) await this.startMoving(step.state);
+    if (step.change === true) await this.startMoving(step.state, 'activity');
     // The stop deadline is checked right after this, for every event.
     else if (step.change === null) this.track({ motion: step.state });
   }
@@ -683,7 +687,7 @@ export class TrackerCore {
     try {
       const step = onRegionExit(tracking.motion, this.engine.now());
       if (step.change !== null) {
-        await this.startMoving(step.state);
+        await this.startMoving(step.state, 'region');
       } else {
         this.track({ motion: step.state });
         const position = await this.findPosition(RECENT_FIX_MS, EVENT_POSITION_TIMEOUT_MS);

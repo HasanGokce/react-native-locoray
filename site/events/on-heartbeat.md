@@ -32,7 +32,7 @@ When the app is closed and no listener exists, this event goes to the [backgroun
 The heartbeat needs a moment when Locoray's JavaScript runs. All of this is unverified on devices.
 
 - **Android:** JavaScript timers stop while the app is in the background, even with the foreground service. The heartbeat is then checked on every activity update and position, and by a background task the system runs at most every 15 minutes. It can be late.
-- **iOS:** best effort, and it can be late by hours, unless [`preventSuspend`](../reference/config#preventsuspend) is `true`, which is meant to keep it on time.
+- **iOS:** best effort, and it can be late by hours while the device lies still, because iOS may suspend the app.
 - The system runs the background task only with a network connection, on both platforms.
 
 A late heartbeat fires once; missed ones are not repeated.

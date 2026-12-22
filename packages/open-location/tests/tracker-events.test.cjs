@@ -211,6 +211,35 @@ test('iOS keeps the internal region around the last fix while moving', async () 
   assert.equal(second.longitude, app.fix(160).coords.longitude);
 });
 
+test('iOS has the region around the stop before anything about the delivery changes', async () => {
+  const app = await tracking({ platform: 'ios' });
+  await app.go(100);
+  app.forget();
+  await app.locoray.changePace(false);
+  const order = app.engine.calls.map(({ name }) => name).filter((name) => name === 'setRegions' || name === 'startPositions');
+  assert.deepEqual(order, ['setRegions', 'startPositions']);
+});
+
+test('a change to moving says what noticed it', async () => {
+  const region = await parked({ platform: 'ios' });
+  region.engine.advance(2 * MINUTE);
+  region.engine.positions.push(region.fix(500));
+  await cross(region.engine, region.device.regions.internal[0].identifier, false, 'internal');
+  assert.deepEqual(region.events.map(({ params }) => (params.location ?? params).trigger), ['region', 'region']);
+  assert.equal(region.rows().at(-1).trigger, 'region');
+
+  const position = await parked({ platform: 'ios' });
+  await position.go(500);
+  assert.equal(position.events[0].params.trigger, 'position');
+  await position.go(600);
+  assert.equal('trigger' in position.events.at(-1).params, false);
+
+  const android = await parked();
+  android.engine.advance(SECOND);
+  await activity(android.engine, 'walking');
+  assert.equal(android.events.find(({ name }) => name === 'location').params.trigger, 'activity');
+});
+
 test('an entry of the internal region is ignored', async () => {
   const app = await parked({ platform: 'ios' });
   await cross(app.engine, app.device.regions.internal[0].identifier, true, 'internal');

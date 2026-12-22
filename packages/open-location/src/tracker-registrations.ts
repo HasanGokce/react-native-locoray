@@ -41,9 +41,12 @@ const BACKOFF_MS = [RETRY_MS, RETRY_MS, 5 * MINUTE_MS] as const;
 const LONGEST_BACKOFF_MS = 15 * MINUTE_MS;
 const BLOCKED_WAKE_MS = 15 * MINUTE_MS;
 
-/** In the order they are started: Android wants the foreground service first. */
+/**
+ * In the order they are started: Android wants the foreground service first. The region comes
+ * before the delivery, because iOS may suspend the app as soon as the delivery asks for less.
+ */
 export const registrationKeys: readonly RegistrationKey[] =
-  ['session', 'positions', 'app', 'internal', 'activity', 'wake'];
+  ['session', 'internal', 'positions', 'app', 'activity', 'wake'];
 
 export const nothingRegistered: Readonly<Registered> = Object.freeze({
   session: null, positions: null, app: [], internal: null, activity: false, wake: null,

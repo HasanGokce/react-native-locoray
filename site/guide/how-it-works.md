@@ -90,16 +90,16 @@ sequenceDiagram
   participant Core as Locoray core
   participant App
   Note over Core: no movement for stopTimeout
-  Core->>OS: lower position request
   Core->>OS: register geofence (stationaryRadius)
+  Core->>OS: lower position request (Android)
   Core->>App: onMotionChange(false)
   loop every heartbeatInterval
     Core->>OS: request one position
     OS-->>Core: position
     Core->>App: onHeartbeat
   end
-  OS->>Core: geofence exit (or moving activity on Android)
-  Core->>OS: full position request again
+  OS->>Core: geofence exit, position outside the circle<br/>or moving activity (Android)
+  Core->>OS: full position request again (Android)
   Core->>App: onMotionChange(true)
 ```
 
@@ -109,9 +109,16 @@ sequenceDiagram
 flowchart TB
   S["Stationary, heartbeatInterval reached"] --> P{Platform}
   P -->|Android| A["Next activity update, position<br/>or background task (about 15 min)"] --> E["onHeartbeat"]
-  P -->|iOS| Q{preventSuspend}
-  Q -->|true| I1["Position updates keep the app awake,<br/>timer fires on time (unverified)"] --> E
-  Q -->|false| I2["OS scheduler decides<br/>may be late by hours"] --> E
+  P -->|iOS| I["Next position, or background task;<br/>late if iOS suspends the app"] --> E
 ```
 
-[`preventSuspend`](../reference/config#preventsuspend) is meant to give a reliable heartbeat on iOS at a battery cost. It is not proven on devices yet.
+### What wakes a stationary iPhone
+
+| Signal | How |
+| --- | --- |
+| Position delivery | The same one as while moving. iOS is documented to pause it for a still device and to wake the app when it moves |
+| Region around the stop | Leaving it. Other libraries report about 200 m on iOS, whatever `stationaryRadius` says |
+
+Neither is proven on devices yet. Expo's low-power mode waits for 3000 m, so Locoray does not use it on iOS. The record that reports the change says in `trigger` what noticed it: `position`, `region` or, on Android, `activity`.
+
+iOS can show its blue location indicator for as long as tracking is on, also while stationary. Expo's API has no option to hide it.

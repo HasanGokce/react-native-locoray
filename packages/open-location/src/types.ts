@@ -68,6 +68,9 @@ export interface Coords {
 
 export type LocationEvent = 'motionchange' | 'heartbeat' | 'geofence';
 
+/** What noticed that the device moves again. */
+export type MotionTrigger = 'position' | 'region' | 'activity';
+
 export interface Location {
   uuid: string;
   /** Epoch milliseconds. */
@@ -78,6 +81,8 @@ export interface Location {
   /** Metres. */
   odometer: number;
   event: LocationEvent | null;
+  /** Only on a `motionchange` to moving that Locoray noticed itself. */
+  trigger?: MotionTrigger;
   extras: Record<string, unknown> | null;
 }
 

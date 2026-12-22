@@ -28,7 +28,8 @@ test('requests map to the profile with the closest delivery rate', () => {
   assert.equal(profile('ios', 'moving', 'high'), 'default');
   assert.equal(profile('ios', 'moving', 'balanced'), 'default');
   assert.equal(profile('android', 'stationary', 'high'), 'lowPower');
-  assert.equal(profile('ios', 'stationary', 'high'), 'lowPower');
+  // LOW_POWER waits for 3000 m on iOS, so a walk would go unseen.
+  assert.equal(profile('ios', 'stationary', 'high'), 'default');
   assert.equal(profile('ios', 'stationary', 'high', true), 'default');
   assert.equal(profile('android', 'stationary', 'high', true), 'lowPower');
 });
