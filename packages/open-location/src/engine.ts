@@ -36,7 +36,7 @@ export interface DeliveryRequest {
   /** `moving`: steady positions. `stationary`: as little work as the platform allows. */
   pace: 'moving' | 'stationary';
   accuracy: DesiredAccuracy;
-  /** iOS, only meaningful while stationary: keep the process awake (`preventSuspend`). */
+  /** iOS, only meaningful while stationary: keep the process awake (`preventSuspend`). Expo's engine has no profile for it yet. */
   keepAwake: boolean;
 }
 

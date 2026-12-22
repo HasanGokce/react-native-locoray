@@ -238,8 +238,25 @@ test('iOS leaves a delivery of an earlier process alone while the profile stays 
   const world = load('ios', earlier);
   await world.engine.startPositions(moving);
   assert.deepEqual(world.calls, []);
+});
+
+test('iOS keeps the same delivery running through a stop, so that the next movement wakes the app', async () => {
+  const world = load('ios');
+  await world.engine.startPositions(moving);
+  world.calls.length = 0;
   await world.engine.startPositions(still);
-  assert.deepEqual(world.calls, [['positions.stop'], ['positions.start', 'lowPower']]);
+  await world.engine.startPositions(moving);
+  assert.deepEqual(world.calls, []);
+  assert.equal(await world.engine.isDeliveringPositions(), true);
+});
+
+test('iOS replaces the low-power delivery that 1.0.0-beta.0 left while stationary', async () => {
+  const earlier = load('ios');
+  await earlier.engine.startPositions(moving);
+  earlier.options.set('LocorayPosition', { profile: 'lowPower' });
+  const world = load('ios', earlier);
+  await world.engine.startPositions(still);
+  assert.deepEqual(world.calls, [['positions.stop'], ['positions.start', 'default']]);
 });
 
 test('iOS restarts a delivery of an earlier process that reported an error in this one, once', async () => {

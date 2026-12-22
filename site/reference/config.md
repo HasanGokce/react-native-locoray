@@ -67,7 +67,7 @@ Seconds between heartbeats while stationary.
 - Type: `boolean`
 - Default: `false`
 
-iOS only. Meant to keep the app awake while stationary so the heartbeat fires on time. This is unverified: iOS may pause position delivery for a device that lies still. Uses more battery: Expo has no low-accuracy mode for this, so Locoray asks for the same positions as while moving, about one per second.
+iOS only. Has no effect in this build. Locoray leaves the same position delivery running while stationary whatever this is set to, so that the next movement wakes the app. iOS may pause that delivery, and suspend the app, for a device that lies still; the heartbeat is then late. Expo has no mode that prevents this.
 
 ## stopOnTerminate
 

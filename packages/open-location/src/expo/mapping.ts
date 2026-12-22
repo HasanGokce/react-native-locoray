@@ -14,10 +14,14 @@ export function movingProfile(platform: 'ios' | 'android', accuracy: DesiredAccu
   return platform === 'android' && accuracy === 'high' ? LocationProfile.OTHER_NAVIGATION : LocationProfile.DEFAULT;
 }
 
+/**
+ * iOS keeps the moving profile while stationary. LOW_POWER would miss any journey shorter than
+ * 3000 m, and switching to it ends the background activity session, which Apple lets an app
+ * begin only in the foreground. Apple pauses the default delivery by itself for a device that
+ * lies still and wakes the app when it moves (WWDC23 session 10180; unverified on devices).
+ */
 export function profileFor(platform: 'ios' | 'android', request: DeliveryRequest): LocationProfile {
-  if (request.pace === 'moving') return movingProfile(platform, request.accuracy);
-  // Expo has no cheaper iOS profile that is known to keep the process awake.
-  if (platform === 'ios' && request.keepAwake) return LocationProfile.DEFAULT;
+  if (platform === 'ios' || request.pace === 'moving') return movingProfile(platform, request.accuracy);
   return LocationProfile.LOW_POWER;
 }
 

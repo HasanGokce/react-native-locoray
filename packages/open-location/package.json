@@ -1,6 +1,6 @@
 {
   "name": "@hasangokce/react-native-locoray",
-  "version": "1.0.0-beta.0",
+  "version": "1.0.0-beta.1",
   "description": "Locoray: open-source background location tracking for Expo and React Native, built on Expo SDK 59",
   "license": "MIT",
   "main": "build/src/index.js",
