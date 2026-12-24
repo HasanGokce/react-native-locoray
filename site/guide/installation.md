@@ -1,7 +1,7 @@
 # Installation
 
-:::warning Design preview
-Locoray v1 is not released yet and nothing on this page has been verified on physical devices. Names and defaults can change before `1.0.0-beta.0`.
+:::warning Version 1 beta
+Locoray is available on npm. Behavior on physical devices remains unverified. Names and defaults may change before the stable release.
 :::
 
 ## Requirements
@@ -12,7 +12,7 @@ Locoray v1 is not released yet and nothing on this page has been verified on phy
 
 ## Install
 
-Version 1 is not on npm yet. When the beta is published it will be installed from the `beta` tag:
+Install the [Locoray v1 beta](https://www.npmjs.com/package/@hasangokce/react-native-locoray) and its required Expo modules. The `@beta` tag selects the beta channel.
 
 ```sh
 bunx expo install expo-location expo-task-manager expo-background-task expo-sqlite

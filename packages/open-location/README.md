@@ -7,7 +7,7 @@ Documentation: https://hasangokce.github.io/react-native-locoray/
 
 ## Status
 
-Beta, in development. It is **not on npm yet** (the alpha, `0.1.0-alpha.x`, is on the `alpha` tag and is a different, older design). Nothing has been verified on a physical device. Features that need native code that Expo does not provide (power-save state, battery-optimisation settings, pushed provider-change events) return an "unsupported in this build" result for now.
+[Locoray v1 beta](https://www.npmjs.com/package/@hasangokce/react-native-locoray) is available on npm. Install it with `bun add @hasangokce/react-native-locoray@beta`. Nothing has been verified on a physical device. Features that need native code that Expo does not provide (power-save state, battery-optimisation settings, pushed provider-change events) return an "unsupported in this build" result for now.
 
 ## Install
 

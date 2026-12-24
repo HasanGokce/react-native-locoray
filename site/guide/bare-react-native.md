@@ -1,7 +1,7 @@
 # Bare React Native
 
-:::warning Design preview
-Locoray v1 is not released yet and nothing on this page has been verified on physical devices. Names and defaults can change before `1.0.0-beta.0`.
+:::warning Version 1 beta
+Locoray is available on npm. Behavior on physical devices remains unverified. Names and defaults may change before the stable release.
 :::
 
 Locoray is an Expo module, but your app does not have to be an Expo app. A bare React Native app can use it, in development and in production, once Expo Modules are installed:

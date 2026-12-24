@@ -7,7 +7,7 @@ Documentation: https://hasangokce.github.io/react-native-locoray/
 
 ## Status
 
-Beta, in development. Version 1 is **not on npm yet**, and **nothing has been verified on a physical device**. The TypeScript core is tested with a fake engine under Node. Behavior that depends on the OS is marked "unverified" in the code and the docs. Expo SDK 59 or later is required.
+[Locoray v1 beta](https://www.npmjs.com/package/@hasangokce/react-native-locoray) is available on npm. Install it with `bun add @hasangokce/react-native-locoray@beta`. **Nothing has been verified on a physical device**. The TypeScript core is tested with a fake engine under Node. Behavior that depends on the OS is marked "unverified" in the code and the docs. Expo SDK 59 or later is required.
 
 The older alpha (`0.1.0-alpha.x`, own Kotlin and Swift engines) is still on npm under the `alpha` tag. Its source is in git history; the last commit before v1 is `e3ad55e`. It will be deprecated when v1 ships.
 

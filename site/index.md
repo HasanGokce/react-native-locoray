@@ -3,9 +3,12 @@ layout: home
 hero:
   name: Locoray
   text: Background location for Expo
-  tagline: An open-source replacement for Transistorsoft's background geolocation, built on Expo SDK 59. Version 1 is in design.
+  tagline: An open-source replacement for Transistorsoft's background geolocation, built on Expo SDK 59. Version 1 is available in beta.
   actions:
     - theme: brand
+      text: Install the beta
+      link: /guide/installation
+    - theme: alt
       text: What is Locoray?
       link: /guide/what-is-locoray
     - theme: alt

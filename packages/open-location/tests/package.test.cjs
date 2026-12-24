@@ -22,10 +22,11 @@ after(() => { if (directory) rmSync(directory, { recursive: true, force: true })
 
 test('public identity, version and publish settings', () => {
   assert.equal(manifest.name, '@hasangokce/react-native-locoray');
-  assert.equal(manifest.version, '1.0.0-beta.1');
+  assert.equal(manifest.homepage, 'https://hasangokce.github.io/react-native-locoray/');
+  assert.equal(manifest.version, '1.0.0-beta.2');
   assert.equal(manifest.license, 'MIT');
   assert.notEqual(manifest.private, true);
-  assert.deepEqual(manifest.publishConfig, { access: 'public', tag: 'alpha', registry: 'https://registry.npmjs.org/' });
+  assert.deepEqual(manifest.publishConfig, { access: 'public', tag: 'beta', registry: 'https://registry.npmjs.org/' });
   assert.equal(manifest.repository.url, 'git+https://github.com/HasanGokce/react-native-locoray.git');
   assert.equal(manifest.repository.directory, 'packages/open-location');
 });

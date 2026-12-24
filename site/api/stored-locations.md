@@ -1,7 +1,7 @@
 # Stored locations
 
-:::warning Design preview
-Locoray v1 is not released yet and nothing on this page has been verified on physical devices. Names and defaults can change before `1.0.0-beta.0`.
+:::warning Version 1 beta
+Locoray is available on npm. Behavior on physical devices remains unverified. Names and defaults may change before the stable release.
 :::
 
 Every recorded position is written to a local SQLite queue before its event fires. Positions left out by [`distanceFilter`](../reference/config#distancefilter) are not recorded. Your app reads it, uploads it and deletes what was uploaded.

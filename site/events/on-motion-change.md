@@ -1,7 +1,7 @@
 # onMotionChange
 
-:::warning Design preview
-Locoray v1 is not released yet and nothing on this page has been verified on physical devices. Names and defaults can change before `1.0.0-beta.0`.
+:::warning Version 1 beta
+Locoray is available on npm. Behavior on physical devices remains unverified. Names and defaults may change before the stable release.
 :::
 
 Fires when: The device switched between moving and stationary. It becomes stationary after [`stopTimeout`](../reference/config#stoptimeout) minutes without movement, or later when nothing wakes the app, and moving again when it leaves the `stationaryRadius` circle, when a moving activity is detected (Android), or when you call `changePace`. It also fires when tracking continues after location services or the permission were missing while the device was stationary.

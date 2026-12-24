@@ -1,7 +1,7 @@
 # What is Locoray?
 
-:::warning Design preview
-Locoray v1 is not released yet and nothing on this page has been verified on physical devices. Names and defaults can change before `1.0.0-beta.0`.
+:::warning Version 1 beta
+Locoray is available on npm. Behavior on physical devices remains unverified. Names and defaults may change before the stable release.
 :::
 
 Locoray is an open-source (MIT) background location library for Expo and React Native. Version 1 is being built as a replacement for Transistorsoft's `react-native-background-geolocation`: the same style of API and events, without a licence key.
@@ -55,4 +55,4 @@ Read [How it works](./how-it-works) for the full picture.
 
 ## Status
 
-Version 1 is a design in progress. The published `0.1.0-alpha` packages on npm are an earlier, much smaller implementation. See the [roadmap](./roadmap).
+[Locoray v1 beta](https://www.npmjs.com/package/@hasangokce/react-native-locoray) is available now. See [installation](./installation) for Expo requirements. See the [roadmap](./roadmap).
